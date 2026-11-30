@@ -821,6 +821,7 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
           containerImages,
           projectName: this.name,
           credentialsRegion: IAM_CONTROL_PLANE_REGION[options.partition ?? 'aws'],
+          partition: options.partition,
           jobs,
           pruneAssets: options.pruneAssets,
           roleDurationSeconds: GITHUB_ROLE_SECONDS,
