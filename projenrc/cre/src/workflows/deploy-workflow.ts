@@ -61,6 +61,8 @@ export interface DeployWorkflowOptions {
    * reach every region's bucket by name; each stack job uses its own stack's region.
    */
   readonly credentialsRegion: string;
+  /** The project's partition: ECR Public (the build's login) exists only in `aws`. @default 'aws' */
+  readonly partition?: string;
   readonly containerImages?: boolean;
   /** Steps before the build job's build: the same ones the PR build runs (QEMU, pytest, the project's buildSetup). */
   readonly preBuildSteps?: JobStep[];
@@ -152,13 +154,37 @@ export function createDeployWorkflow(github: GitHub, opts: DeployWorkflowOptions
 
   // The commit this run deploys: the merge commit on push, main's head on a dispatch from main.
   const setup = projenJobSetup();
+  // The approval comes first: the build, and the artifact the deploy jobs take from it, start only
+  // once someone approved, so a run that waits days for its approval never deploys an expired
+  // artifact (a public repo keeps them a day), and a run nobody approves builds nothing.
+  const approved = opts.approval ? [addGithubApproval(workflow)] : [];
+  const ecrPublic = (opts.partition ?? 'aws') === 'aws';
   workflow.addJob(BUILD_JOB, {
+    ...(approved.length ? { needs: approved } : {}),
     if: ON_MAIN,
     runsOn: ['ubuntu-24.04-arm'],
-    permissions: { contents: JobPermission.READ },
+    ...(ecrPublic && opts.environment ? { environment: { name: opts.environment } } : {}),
+    permissions: { contents: JobPermission.READ, ...(ecrPublic ? { idToken: JobPermission.WRITE } : {}) },
     env: { CI: 'true', PROJECT_NAME: opts.projectName },
     steps: [
       ...setup,
+      // ECR Public caps unauthenticated pulls at 500 GB a month per address, which the hosted
+      // runners' shared addresses exhaust ("toomanyrequests: Data limit exceeded"). Logged in, the
+      // build's pulls of public.ecr.aws count against the account instead. Its credentials are
+      // cleared after the login: the build itself gets no AWS access. A runner role made before
+      // the login's grant warns and pulls unauthenticated, as before.
+      ...(ecrPublic ? [
+        credentialsStep(opts, 'us-east-1'),
+        {
+          name: 'Log in to ECR Public',
+          run: 'aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws '
+            + '|| echo "::warning::No ECR Public login (re-run npx projen setup:aws to grant it): pulls from public.ecr.aws are unauthenticated."',
+        },
+        {
+          name: 'Drop the AWS credentials',
+          run: 'for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do echo "$v=" >> "$GITHUB_ENV"; done',
+        },
+      ] : []),
       // The PR build's own pre-build steps (QEMU for build:docker, pytest, the project's buildSetup),
       // so main builds with what the PR built with.
       ...(opts.preBuildSteps ?? []),
@@ -305,8 +331,7 @@ function addDeployJobs(workflow: GithubWorkflow, opts: DeployWorkflowOptions, se
       run: `${craneInstall('$HOME/.local/bin')} && echo "$HOME/.local/bin" >> "$GITHUB_PATH"`,
     }]
     : [];
-  const approved = opts.approval ? [addGithubApproval(workflow, [BUILD_JOB])] : [];
-  job(UPLOAD_JOB.github, [BUILD_JOB, ...approved], [
+  job(UPLOAD_JOB.github, [BUILD_JOB], [
     ...setup,
     { name: 'Download content artifact', uses: ACTIONS.downloadArtifact, with: { name: CONTENT_ARTIFACT, path: 'dist' } },
     credentials(opts.credentialsRegion),

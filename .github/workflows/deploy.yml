@@ -17,10 +17,24 @@ concurrency:
   group: deploy-${{ github.repository }}
   cancel-in-progress: false
 jobs:
+  approve:
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment:
+      name: AWS-approval
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Approved
+        id: approved
+        run: echo "Approved."
   build:
+    needs: approve
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+      id-token: write
+    environment:
+      name: AWS
     env:
       CI: "true"
       PROJECT_NAME: multi-az-workshop
@@ -42,6 +56,20 @@ jobs:
       - name: Install dependencies
         id: install_dependencies
         run: yarn install --immutable
+      - name: Configure AWS credentials
+        id: configure_aws_credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ vars.RUNNER_ROLE_ARN || secrets.RUNNER_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+          role-duration-seconds: 7200
+      - name: Log in to ECR Public
+        id: log_in_to_ecr_public
+        run: 'aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws || echo "::warning::No ECR Public login (re-run npx projen setup:aws to grant it): pulls from public.ecr.aws are unauthenticated."'
+      - name: Drop the AWS credentials
+        id: drop_the_aws_credentials
+        run: for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do echo "$v=" >> "$GITHUB_ENV"; done
       - name: Install dotnet
         id: install_dotnet
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
@@ -68,21 +96,8 @@ jobs:
           path: dist/content.zip
           retention-days: 1
           if-no-files-found: error
-  approve:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions: {}
-    environment:
-      name: AWS-approval
-    if: github.ref == 'refs/heads/main'
-    steps:
-      - name: Approved
-        id: approved
-        run: echo "Approved."
   deploy-upload:
-    needs:
-      - build
-      - approve
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
