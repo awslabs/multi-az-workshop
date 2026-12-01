@@ -326,6 +326,12 @@ export class EC2FleetStack extends cdk.NestedStack {
 
     // Create user data
     const userData = ec2.UserData.forLinux({ shebang: '#!/bin/bash' });
+    // A t4g.micro has 1 GiB: with the CloudWatch agent and firewalld running, cfn-init's dnf makecache
+    // (the AL2023 repository's ~90 MB of metadata) was OOM-killed on one instance in three (return
+    // code -9, Nov 2026), and the instance signalled FAILURE. 1 GiB of swap, made before cfn-init runs.
+    userData.addCommands(
+      'if [ ! -f /swapfile ]; then dd if=/dev/zero of=/swapfile bs=1M count=1024 status=none && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab; fi',
+    );
 
     // Create launch template with role using high-level properties
     this.launchTemplate = new ec2.LaunchTemplate(this, 'front-end-launch-template', {
