@@ -423,6 +423,23 @@ describe('EC2FleetStack', () => {
       const launchTemplates = findResourcesByType(template, 'AWS::EC2::LaunchTemplate');
       expect(launchTemplates[0].Properties.LaunchTemplateData.UserData).toBeDefined();
     });
+
+    test('swap is on before cfn-init runs (a t4g.micro OOM-killed its dnf makecache)', () => {
+      const fleetStack = new EC2FleetStack(parentStack, 'EC2FleetStack', {
+        vpc,
+        logGroup,
+        database,
+        loadBalancerSecurityGroup,
+        fleetSize: 3,
+        subnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
+        assetsBucketName: 'test-bucket',
+        assetsBucketPrefix: 'test-prefix/',
+      });
+      const template = Template.fromStack(fleetStack);
+      const userData = JSON.stringify(findResourcesByType(template, 'AWS::EC2::LaunchTemplate')[0].Properties.LaunchTemplateData.UserData);
+      expect(userData).toContain('swapon /swapfile');
+      expect(userData.indexOf('swapon /swapfile')).toBeLessThan(userData.indexOf('cfn-init'));
+    });
   });
 
   describe('load balancer target group integration', () => {
