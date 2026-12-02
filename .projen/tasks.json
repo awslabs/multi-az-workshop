@@ -409,7 +409,11 @@
       "steps": [
         {
           "exec": "yarn up -R '*' '@*/*'",
-          "name": "Re-resolve transitive dependencies to the newest versions their ranges allow"
+          "name": "Every package to the newest version its parents allow"
+        },
+        {
+          "exec": "python3 projenrc/cre/scripts/build/advisories.py fix --file build/security-resolutions.json",
+          "name": "Resolve advisories no range allows a fix for"
         }
       ]
     },

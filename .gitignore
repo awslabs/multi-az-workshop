@@ -86,6 +86,7 @@ venv/
 /projenrc/cre/setup-cdk/
 /projenrc/cre/scripts/**
 !/projenrc/cre/scripts/**/
+!/projenrc/cre/scripts/build/advisories.py
 !/projenrc/cre/scripts/build/assets.py
 !/projenrc/cre/scripts/build/check-generated.py
 !/projenrc/cre/scripts/build/check-stack-plan.py

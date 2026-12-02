@@ -103,7 +103,8 @@ jobs:
           refs="+refs/heads/main:refs/remotes/origin/main +refs/heads/github-actions/upgrade-main:refs/remotes/origin/github-actions/upgrade-main"
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then git fetch -q --unshallow origin $refs; else git fetch -q origin $refs; fi
           who="$(git log --format='%ae%n%ce' "origin/main..origin/github-actions/upgrade-main")"
-          if printf '%s\n' "$who" | grep -v '^$' | grep -qvxF '41898282+github-actions[bot]@users.noreply.github.com'; then
+          others="$(printf '%s\n' "$who" | grep -v '^$' | grep -vxF '41898282+github-actions[bot]@users.noreply.github.com' || true)"
+          if [ -n "$others" ]; then
             echo "::warning::github-actions/upgrade-main has commits that aren't the upgrade workflow's; skipping so they are not overwritten. Merge its PR, or delete the branch (closing the PR leaves the branch, and this keeps skipping); then the next run upgrades again."
             echo "human=true" >>"$GITHUB_OUTPUT"
           else

@@ -6,4 +6,3 @@
  */
 
 export { createBuildTasks } from './build-tasks';
-export { addTransitiveDependencyUpgrade } from './upgrade-tasks';

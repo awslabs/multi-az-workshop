@@ -19,7 +19,7 @@ import type { Project } from 'projen';
 
 /** Under projenrc/cre/scripts/: what the generated CI runs (its tasks' scripts and their imports). */
 export const CI_SCRIPTS: readonly string[] = [
-  'build/assets.py', 'build/build-docker.py', 'build/check-generated.py', 'build/check-stack-plan.py',
+  'build/advisories.py', 'build/assets.py', 'build/build-docker.py', 'build/check-generated.py', 'build/check-stack-plan.py',
   'build/check-stack-wiring.py', 'build/container-plan.py', 'build/deploy-docker.py', 'build/deploy-stack.py',
   'build/image-tags.py', 'build/kaniko-build.sh', 'build/package.py', 'build/prune-assets.py', 'build/stacks.py',
   'build/publish.py', 'build/release.py', 'build/synth.py', 'build/versions.py', 'build/workshop.py',
