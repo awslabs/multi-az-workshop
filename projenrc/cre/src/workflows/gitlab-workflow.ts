@@ -143,7 +143,9 @@ function upgradeJob(credentialsRegion: string): gitlab.Job {
       `if [ -n "$LEASE" ]; then git fetch -q ${remote} "+refs/heads/${UPGRADE_BRANCH}:${tracking}" || { echo "Could not fetch ${UPGRADE_BRANCH}." >&2; exit 1; }; fi`,
       // Author and committer: a person who amends or rebases the bot's commit keeps the bot as its
       // author, and only the committer is them (review 10f B3).
-      `if [ -n "$LEASE" ] && git log --format='%ae%n%ce' "\${CI_COMMIT_SHA}..$LEASE" | grep -qvxF "${bot}"; then echo "${UPGRADE_BRANCH} has commits that aren't the upgrade job's; skipping so they are not overwritten. Merge its MR, or delete the branch (closing the MR leaves the branch, and this job keeps skipping); then the next run upgrades again." >&2; exit ${UPGRADE_SKIPPED}; fi`,
+      // No pipe into grep -q: under the runner's pipefail its early exit SIGPIPEs git log, and the
+      // `if` would read a person's commit as none.
+      `if [ -n "$LEASE" ] && [ -n "$(git log --format='%ae%n%ce' "\${CI_COMMIT_SHA}..$LEASE" | grep -vxF "${bot}" || true)" ]; then echo "${UPGRADE_BRANCH} has commits that aren't the upgrade job's; skipping so they are not overwritten. Merge its MR, or delete the branch (closing the MR leaves the branch, and this job keeps skipping); then the next run upgrades again." >&2; exit ${UPGRADE_SKIPPED}; fi`,
       // The lookups first, with the locked packages: `upgrade` no longer runs them (post-upgrade).
       'npx projen versions:update',
       'npx projen upgrade',

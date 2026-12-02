@@ -1,5 +1,5 @@
 import { CreModule, CreWorkshopStudio, WorkshopAccountSource } from './projenrc/cre/src';
-import { addTransitiveDependencyUpgrade, createBuildTasks } from './projenrc/tasks';
+import { createBuildTasks } from './projenrc/tasks';
 
 // Everything the template pins (toolchain, tsconfig/eslint, the GitHub workflows, build, deploy,
 // teardown, publish and git tasks, steering) lives in the project type, vendored at projenrc/cre/.
@@ -99,6 +99,5 @@ project.package.addPackageResolutions('fast-uri@>=4.1.5', 'handlebars@>=4.7.10')
 // The .NET app, its tests, and the assets the stack and the guide use (container images, Helm
 // charts, kubectl, docker compose, the CodeDeploy bundles), in the build's lifecycle.
 createBuildTasks(project);
-addTransitiveDependencyUpgrade(project);
 
 project.synth();

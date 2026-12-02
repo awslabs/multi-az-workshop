@@ -235,7 +235,10 @@ export function guardGithubUpgradeBranch(project: awscdk.AwsCdkTypeScriptApp): v
       'if [ "$(git rev-parse --is-shallow-repository)" = true ]; then git fetch -q --unshallow origin $refs; else git fetch -q origin $refs; fi',
       // Read first, so a failed git log stops the job instead of reading as "no person's commit".
       `who="$(git log --format='%ae%n%ce' "origin/main..origin/${GITHUB_UPGRADE_BRANCH}")"`,
-      `if printf '%s\\n' "$who" | grep -v '^$' | grep -qvxF '${GITHUB_UPGRADE_BOT}'; then`,
+      // No pipe into grep -q: under pipefail its early exit SIGPIPEs the writer, and the `if` then
+      // read a person's commit as none (seen on the template's CI runner).
+      `others="$(printf '%s\\n' "$who" | grep -v '^$' | grep -vxF '${GITHUB_UPGRADE_BOT}' || true)"`,
+      'if [ -n "$others" ]; then',
       `  echo "::warning::${GITHUB_UPGRADE_BRANCH} has commits that aren't the upgrade workflow's; skipping so they are not overwritten. Merge its PR, or delete the branch (closing the PR leaves the branch, and this keeps skipping); then the next run upgrades again."`,
       '  echo "human=true" >>"$GITHUB_OUTPUT"',
       'else',
@@ -546,6 +549,22 @@ const BASE_GITIGNORE = [
   '*.egg-info/',
 ];
 
+/**
+ * The daily upgrade's resolutions for advisories no dependency range allows a fix for
+ * (scripts/build/advisories.py): `{"<name>@<range>": {"to": "<range>", "advisories": [...]}}`.
+ * Each is a package.json resolution of that descriptor alone, so a parent asking for an
+ * unaffected major keeps it.
+ */
+export const SECURITY_RESOLUTIONS_FILE = 'build/security-resolutions.json';
+
+/** The resolutions recorded in SECURITY_RESOLUTIONS_FILE (none when it doesn't exist). */
+export function securityResolutions(dir: string): Record<string, string> {
+  const file = path.join(dir, SECURITY_RESOLUTIONS_FILE);
+  if (!fs.existsSync(file)) return {};
+  const data = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, { to: string }>;
+  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.to]));
+}
+
 /** CVE transitive pins (gotcha 11), applied on both providers. */
 const RESOLUTIONS = [
   'flatted@>=3.4.2',
@@ -783,6 +802,18 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
     writePlanFile(this, read.stacks, stacks, jobs, jobDefaults);
 
     this.package.addPackageResolutions(...RESOLUTIONS);
+    // Each key has a '.' in its range: escaped, so the override is one key, not a nested path.
+    for (const [key, to] of Object.entries(securityResolutions((options as { outdir?: string }).outdir ?? process.cwd()))) {
+      this.package.file.addOverride(`resolutions.${key.replace(/\./g, '\\.')}`, to);
+    }
+    // The daily upgrade fixes advisories too: every package to the newest version its parents'
+    // ranges allow (projen's upgrade moves only direct dependencies; yarn's '*' doesn't match a
+    // scoped name, so '@*/*' too), then advisories.py resolves what no range allows (a fix only in
+    // the next major). The upgrade's MR/PR build tests the result before it merges.
+    const postUpgrade = this.tasks.tryFind('post-upgrade');
+    postUpgrade?.exec("yarn up -R '*' '@*/*'", { name: 'Every package to the newest version its parents allow' });
+    postUpgrade?.exec(`python3 ${CRE_SCRIPTS}/build/advisories.py fix --file ${SECURITY_RESOLUTIONS_FILE}`,
+      { name: 'Resolve advisories no range allows a fix for' });
     this.tasks.addEnvironment('PROJECT_NAME', this.name);
     // watch.py stops at "merged": with no CI deploy there is nothing after it to follow.
     if (options.disableDeploy) this.tasks.addEnvironment('CRE_DEPLOY_DISABLED', '1');
