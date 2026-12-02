@@ -12,7 +12,8 @@ it. This step does:
      deprecation notice isn't an advisory, and is left alone).
   2. For each advisory, the lockfile's descriptors (`minimatch@npm:^9.0.4`) whose resolved version
      is vulnerable, and the lowest published version that no advisory of that package covers,
-     above the vulnerable ones (`11.0.1`).
+     above the vulnerable ones (`11.0.1`). A descriptor whose own range takes that version is
+     skipped: the upgrade's `yarn up -R`, which runs first, moves it.
   3. A resolution for each such descriptor alone (`"minimatch@^9.0.4": "^11.0.1"`), recorded in
      the --file (committed; the project type writes it into package.json's resolutions), so a
      parent that asks for an unaffected major keeps it (minimatch ^3 stays 3.x).
@@ -45,7 +46,11 @@ for (const [name, p] of Object.entries(q)) {
   if (!Object.keys(vulnerable).length) continue;
   const floor = semver.maxSatisfying(Object.values(vulnerable), '*');
   const fixed = p.published.filter((v) => semver.valid(v) && !semver.prerelease(v) && semver.gt(v, floor) && !bad(v)).sort(semver.compare)[0];
-  out[name] = { vulnerable, fixed: fixed || null };
+  // A descriptor whose own range takes the fix needs no resolution: the upgrade's `yarn up -R`
+  // moves it (this step runs after it).
+  const outside = fixed ? Object.fromEntries(Object.entries(vulnerable).filter(([r]) => !semver.satisfies(fixed, r))) : vulnerable;
+  if (!Object.keys(outside).length) continue;
+  out[name] = { vulnerable: outside, fixed: fixed || null };
 }
 process.stdout.write(JSON.stringify(out));
 """
