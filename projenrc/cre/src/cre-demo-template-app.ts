@@ -539,12 +539,31 @@ const BASE_GITIGNORE = [
  */
 export const SECURITY_RESOLUTIONS_FILE = 'build/security-resolutions.json';
 
-/** The resolutions recorded in SECURITY_RESOLUTIONS_FILE (none when it doesn't exist). */
+/** An npm package name and a semver range, as yarn's resolutions take them: nothing else. */
+const RESOLUTION_KEY = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*@[0-9A-Za-z.^~<>=*| -]+$/;
+const RESOLUTION_RANGE = /^[0-9A-Za-z.^~<>=*| -]+$/;
+
+/**
+ * The resolutions recorded in SECURITY_RESOLUTIONS_FILE (none when it doesn't exist). The file is
+ * written by the upgrade job, so each entry is checked to be a package and a range before it goes
+ * into package.json; anything else (a path, a quote, a backslash) stops the synth.
+ */
 export function securityResolutions(dir: string): Record<string, string> {
   const file = path.join(dir, SECURITY_RESOLUTIONS_FILE);
   if (!fs.existsSync(file)) return {};
-  const data = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, { to: string }>;
-  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.to]));
+  const data = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, { to?: unknown }>;
+  return Object.fromEntries(Object.entries(data).map(([k, v]) => {
+    const to = v?.to;
+    if (!RESOLUTION_KEY.test(k) || typeof to !== 'string' || !RESOLUTION_RANGE.test(to)) {
+      throw new Error(`${SECURITY_RESOLUTIONS_FILE}: '${k}' -> '${String(to)}' isn't a package@range resolving to a range.`);
+    }
+    return [k, to];
+  }));
+}
+
+/** A key as one segment of an addOverride path: its escape character first, then the separator. */
+export function overrideSegment(key: string): string {
+  return key.replace(/\\/g, '\\\\').replace(/\./g, '\\.');
 }
 
 /** CVE transitive pins (gotcha 11), applied on both providers. */
@@ -785,7 +804,7 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
     this.package.addPackageResolutions(...RESOLUTIONS);
     // Each key has a '.' in its range: escaped, so the override is one key, not a nested path.
     for (const [key, to] of Object.entries(securityResolutions((options as { outdir?: string }).outdir ?? process.cwd()))) {
-      this.package.file.addOverride(`resolutions.${key.replace(/\./g, '\\.')}`, to);
+      this.package.file.addOverride(`resolutions.${overrideSegment(key)}`, to);
     }
     // The daily upgrade fixes advisories too: every package to the newest version its parents'
     // ranges allow (projen's upgrade moves only direct dependencies; yarn's '*' doesn't match a
