@@ -14,10 +14,12 @@ it. This step does:
      is vulnerable, and the lowest published version that no advisory of that package covers,
      above the vulnerable ones (`11.0.1`). A descriptor whose own range takes that version is
      skipped: the upgrade's `yarn up -R`, which runs first, moves it.
-  3. A resolution for each such descriptor alone (`"minimatch@^9.0.4": "^11.0.1"`), recorded in
+  3. A direct dependency of the project is left alone, and named: its version is the project's
+     choice (a library's minimum aws-cdk-lib), so raising it belongs in .projenrc.ts.
+  4. A resolution for each such descriptor alone (`"minimatch@^9.0.4": "^11.0.1"`), recorded in
      the --file (committed; the project type writes it into package.json's resolutions), so a
      parent that asks for an unaffected major keeps it (minimatch ^3 stays 3.x).
-  4. `npx projen` and `yarn install`: package.json and yarn.lock follow.
+  5. `npx projen` and `yarn install`: package.json and yarn.lock follow.
 
 A major the parent wasn't written for may break it: the upgrade's MR/PR build is the test, and it
 doesn't merge unless that passes. An entry is never removed here (its descriptor stops appearing
@@ -127,6 +129,15 @@ def plan(found, lock):
     return json.loads(r.stdout or "{}")
 
 
+def direct_dependencies(path="package.json"):
+    """The project's own dependencies (every kind): their versions are the project's choice."""
+    try:
+        data = json.load(open(path))
+    except (OSError, ValueError):
+        return set()
+    return {n for k in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies") for n in (data.get(k) or {})}
+
+
 def fix(path):
     found = audit()
     if not found:
@@ -135,7 +146,14 @@ def fix(path):
     decided = plan(found, lock_descriptors())
     current = json.load(open(path)) if os.path.isfile(path) else {}
     changed = False
+    direct = direct_dependencies()
     for name, d in sorted(decided.items()):
+        if name in direct:
+            # A resolution would silently override the project's own pin (a library's minimum
+            # aws-cdk-lib): moving it is a decision about what the project supports.
+            say(f"⚠  {name} is a direct dependency the upgrade didn't move past {', '.join(found[name]['ranges'])}: "
+                f"raise its version in .projenrc.ts{' to ' + d['fixed'] if d['fixed'] else ''} (left for a person).")
+            continue
         if not d["fixed"]:
             say(f"⚠  {name}: no published version is outside {', '.join(found[name]['ranges'])}; left for a person.")
             continue

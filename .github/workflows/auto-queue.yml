@@ -2,23 +2,48 @@
 
 name: auto-queue
 on:
-  pull_request_target:
+  workflow_run:
+    workflows:
+      - build
     types:
-      - opened
-      - reopened
-      - ready_for_review
-      - labeled
+      - completed
 jobs:
   enableAutoQueue:
-    name: "Set AutoQueue on PR #${{ github.event.number }}"
     runs-on: ubuntu-latest
     permissions:
-      pull-requests: write
-      contents: write
-    if: (contains(github.event.pull_request.labels.*.name, 'auto-approve') || contains(github.event.pull_request.labels.*.name, 'auto-merge')) && (github.event.pull_request.user.login == 'hakenmt' || github.event.pull_request.user.login == 'aws-cre-automation-mhaken[bot]' || github.event.pull_request.user.login == 'github-actions[bot]' || github.event.pull_request.user.login == 'dependabot[bot]')
+      contents: read
+      pull-requests: read
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     steps:
+      - name: The PR this build was for, if it qualifies
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PUSHER: ${{ github.event.workflow_run.actor.login }}
+          RERUN_BY: ${{ github.event.workflow_run.triggering_actor.login }}
+          BASE: main
+          TRUSTED: hakenmt aws-cre-automation-mhaken[bot] github-actions[bot] dependabot[bot]
+          LABELS: auto-approve auto-merge
+        run: |-
+          set -euo pipefail
+          prs="$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/pulls" --jq '[.[] | select(.state == "open" and .head.sha == env.HEAD_SHA and .head.repo.full_name == env.GH_REPO and .base.ref == env.BASE)] | map(.number | tostring) | join(" ")')"
+          set -- $prs
+          if [ "$#" != 1 ]; then echo "No single open PR from this repository at $HEAD_SHA (found: ${prs:-none}): nothing to do."; exit 0; fi
+          pr="$1"
+          author="$(gh api "repos/$GH_REPO/pulls/$pr" --jq .user.login)"
+          labels="$(gh api "repos/$GH_REPO/pulls/$pr" --jq '[.labels[].name] | join(" ")')"
+          trusted() { case " $TRUSTED " in *" $1 "*) return 0;; esac; return 1; }
+          if ! trusted "$author"; then echo "PR #$pr is by $author, who isn't trusted: nothing to do."; exit 0; fi
+          if ! trusted "$PUSHER"; then echo "The build of PR #$pr ran for a push by $PUSHER, who isn't trusted: nothing to do."; exit 0; fi
+          if ! trusted "$RERUN_BY"; then echo "The build of PR #$pr was run by $RERUN_BY, who isn't trusted: nothing to do."; exit 0; fi
+          has=""; for l in $LABELS; do case " $labels " in *" $l "*) has=1;; esac; done
+          if [ -z "$has" ]; then echo "PR #$pr has none of the labels $LABELS: nothing to do."; exit 0; fi
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
       - name: Generate token
         id: generate_token
+        if: steps.gate.outputs.pr != ''
         uses: actions/create-github-app-token@v3.2.0
         with:
           app-id: ${{ secrets.PROJEN_APP_ID }}
@@ -26,9 +51,12 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write
-      - id: auto-queue-pr
+      - name: Enable auto-merge of the commit that was built
+        id: enable_auto-merge_of_the_commit_that_was_built
+        if: steps.gate.outputs.pr != ''
         env:
           GH_TOKEN: ${{ steps.generate_token.outputs.token }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.number }}
-        run: gh pr merge --auto --squash "$PR_NUMBER" --repo "$GH_REPO"
+          PR: ${{ steps.gate.outputs.pr }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR" --repo "$GH_REPO"

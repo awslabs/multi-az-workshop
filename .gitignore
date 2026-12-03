@@ -3,9 +3,7 @@
 !/.projen/tasks.json
 !/.projen/deps.json
 !/.projen/files.json
-!/.github/workflows/auto-queue.yml
 !/.github/workflows/pull-request-lint.yml
-!/.github/workflows/auto-approve.yml
 .yarn/*
 !.yarn/patches
 !.yarn/plugins
@@ -140,6 +138,8 @@ junit.xml
 .cdk.staging/
 .parcel-cache/
 !/cre-stacks.json
+!/.github/workflows/auto-approve.yml
+!/.github/workflows/auto-queue.yml
 !/.github/workflows/deploy.yml
 !/.github/workflows/teardown.yml
 !/.github/workflows/release.yml
