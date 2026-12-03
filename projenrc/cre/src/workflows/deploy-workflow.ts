@@ -5,7 +5,7 @@
  * The GitHub deploy workflow: the per-stack deploy jobs, run after a PR merges to main.
  *
  * The PR flow is projen's (as in multi-az-workshop): `npx projen push` opens the PR with the
- * `auto-approve` and `auto-merge` labels; projen's auto-approve workflow approves a trusted
+ * `auto-approve` and `auto-merge` labels; the project type's auto-approve workflow approves a trusted
  * author's labelled PR and its auto-queue workflow enables auto-merge (squash). Branch protection
  * on main requires the `build` check and an approval, so the PR merges only once the build passed.
  * The merge is a push to main, which runs this workflow. That is the same model as GitLab: main

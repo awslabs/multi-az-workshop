@@ -2,23 +2,56 @@
 
 name: auto-approve
 on:
-  pull_request_target:
+  workflow_run:
+    workflows:
+      - build
     types:
-      - labeled
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
+      - completed
 jobs:
   approve:
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pull-requests: write
-    if: contains(github.event.pull_request.labels.*.name, 'auto-approve') && (github.event.action != 'labeled' || github.event.label.name == 'auto-approve') && (github.event.pull_request.user.login == 'hakenmt' || github.event.pull_request.user.login == 'aws-cre-automation-mhaken[bot]' || github.event.pull_request.user.login == 'github-actions[bot]' || github.event.pull_request.user.login == 'dependabot[bot]') && (github.event.sender.login == 'hakenmt' || github.event.sender.login == 'aws-cre-automation-mhaken[bot]' || github.event.sender.login == 'github-actions[bot]' || github.event.sender.login == 'dependabot[bot]')
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     steps:
-      - id: auto_08f238e2
+      - name: The PR this build was for, if it qualifies
+        id: gate
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr review --approve "$PR_NUMBER" --repo "$GH_REPO"
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PUSHER: ${{ github.event.workflow_run.actor.login }}
+          RERUN_BY: ${{ github.event.workflow_run.triggering_actor.login }}
+          BASE: main
+          TRUSTED: hakenmt aws-cre-automation-mhaken[bot] github-actions[bot] dependabot[bot]
+          LABELS: auto-approve
+        run: |-
+          set -euo pipefail
+          prs="$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/pulls" --jq '[.[] | select(.state == "open" and .head.sha == env.HEAD_SHA and .head.repo.full_name == env.GH_REPO and .base.ref == env.BASE)] | map(.number | tostring) | join(" ")')"
+          set -- $prs
+          if [ "$#" != 1 ]; then echo "No single open PR from this repository at $HEAD_SHA (found: ${prs:-none}): nothing to do."; exit 0; fi
+          pr="$1"
+          author="$(gh api "repos/$GH_REPO/pulls/$pr" --jq .user.login)"
+          labels="$(gh api "repos/$GH_REPO/pulls/$pr" --jq '[.labels[].name] | join(" ")')"
+          trusted() { case " $TRUSTED " in *" $1 "*) return 0;; esac; return 1; }
+          if ! trusted "$author"; then echo "PR #$pr is by $author, who isn't trusted: nothing to do."; exit 0; fi
+          if ! trusted "$PUSHER"; then echo "The build of PR #$pr ran for a push by $PUSHER, who isn't trusted: nothing to do."; exit 0; fi
+          if ! trusted "$RERUN_BY"; then echo "The build of PR #$pr was run by $RERUN_BY, who isn't trusted: nothing to do."; exit 0; fi
+          has=""; for l in $LABELS; do case " $labels " in *" $l "*) has=1;; esac; done
+          if [ -z "$has" ]; then echo "PR #$pr has none of the labels $LABELS: nothing to do."; exit 0; fi
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+      - name: Approve the commit that was built
+        id: approve_the_commit_that_was_built
+        if: steps.gate.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.gate.outputs.pr }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |-
+          set -euo pipefail
+          done="$(gh api "repos/$GH_REPO/pulls/$PR/reviews" --jq '[.[] | select(.state == "APPROVED" and .commit_id == env.HEAD_SHA and .user.login == "github-actions[bot]")] | length')"
+          if [ "$done" != 0 ]; then echo "PR #$PR is approved at $HEAD_SHA already."; exit 0; fi
+          gh api -X POST "repos/$GH_REPO/pulls/$PR/reviews" -f event=APPROVE -f commit_id="$HEAD_SHA" >/dev/null
+          echo "Approved PR #$PR at $HEAD_SHA."
