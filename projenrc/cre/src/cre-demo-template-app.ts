@@ -28,6 +28,7 @@ import { ACTIONS, NODE_MAJOR, secretsEnv } from './workflows/actions';
 import { GITHUB_QEMU_STEP } from './workflows/container-tools';
 import { createDeployWorkflow } from './workflows/deploy-workflow';
 import { createGitlabWorkflow, DEPLOY_ENVIRONMENT } from './workflows/gitlab-workflow';
+import { addAutoApproveWorkflow, addAutoQueueWorkflow, lintOnPullRequest } from './workflows/pr-automation';
 
 /** The projen version the package is built and tested against. Bootstrap installs exactly this. */
 export const PROJEN_VERSION = '0.104.8';
@@ -167,25 +168,6 @@ export function warnLeftThePlan(outdir: string, ids: readonly string[]): string[
         '--domain <old domain>) before tearing it down.' : ''));
   }
   return gone.map((st) => st.id);
-}
-
-/**
- * projen's auto-approve runs on every `opened` and `labeled` event while the PR has the label: a PR
- * opened with both labels fired three runs and three approvals (three review emails to its author).
- * Approve on `opened` (labels already there), on adding the `auto-approve` label itself, and on a
- * new commit (synchronize); never on adding another label. The git tasks open the PR without
- * labels and then add both, so it is approved exactly once.
- */
-export function approveOncePerLabel(project: awscdk.AwsCdkTypeScriptApp, github: GithubOptions): void {
-  const file = project.github?.tryFindWorkflow('auto-approve')?.file;
-  if (!file) return;
-  const trusted = trustedAuthors(github);
-  const authors = trusted.map((u) => `github.event.pull_request.user.login == '${u}'`).join(' || ');
-  // The event's sender too: on a new commit (synchronize) that is who pushed it, so a commit someone
-  // untrusted pushes onto a trusted author's PR is never approved for them (review 10b D8).
-  const senders = trusted.map((u) => `github.event.sender.login == '${u}'`).join(' || ');
-  file.addOverride('jobs.approve.if', "contains(github.event.pull_request.labels.*.name, 'auto-approve') && " +
-    "(github.event.action != 'labeled' || github.event.label.name == 'auto-approve') && " + `(${authors}) && (${senders})`);
 }
 
 /**
@@ -729,14 +711,13 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
           // A trusted author's PR labelled auto-approve is approved. It merges only after its build
           // passes (githubMergeMode): public repos through auto-queue (GitHub auto-merge, which
           // main's branch protection makes wait for the build), private ones through the build
-          // workflow's merge job. The merge deploys (deploy.yml).
-          autoApproveOptions: { allowedUsernames: trustedAuthors(options.github!), label: 'auto-approve' },
+          // workflow's merge job. The merge deploys (deploy.yml). Both workflows are the project
+          // type's (workflows/pr-automation.ts), not projen's: those run on pull_request_target,
+          // which GitHub blocks by default in public repositories.
           githubOptions: {
             mergify: false,
             mergeQueue: mergeMode === 'auto-merge',
-            mergeQueueOptions: {
-              autoQueueOptions: { allowedUsernames: trustedAuthors(options.github!), labels: ['auto-approve', 'auto-merge'] },
-            },
+            mergeQueueOptions: { autoQueue: false },
             // gotcha 3: the workflow's own GITHUB_TOKEN can't do this (what it pushes, opens or merges
             // starts no workflow). The builder's GitHub App (GithubOptions.appSlug).
             projenCredentials: projenCredentials(options.github!),
@@ -829,14 +810,12 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
 
     if (isGithub) {
 
-      // gotcha 5: projen's AutoQueue ignores labels added after a PR opens unless `labeled` is listed.
-      this.github?.tryFindWorkflow('auto-queue')?.file?.addOverride('on.pull_request_target.types', [
-        'opened',
-        'reopened',
-        'ready_for_review',
-        'labeled',
-      ]);
-      approveOncePerLabel(this, options.github!);
+      // After a PR's successful build, from the default branch's copy (no pull_request_target).
+      const credentials = projenCredentials(options.github!);
+      const automation = { trusted: trustedAuthors(options.github!), defaultBranch: 'main', tokenSteps: credentials.setupSteps, tokenRef: credentials.tokenRef };
+      addAutoApproveWorkflow(this.github!, automation);
+      if (mergeMode === 'auto-merge') addAutoQueueWorkflow(this.github!, automation);
+      lintOnPullRequest(this.github!);
       guardGithubUpgradeBranch(this);
       upgradeWithVersionsRole(this, IAM_CONTROL_PLANE_REGION[options.partition ?? 'aws']);
       if (mergeMode === 'workflow') addBuildMergeJob(this, options.github!);

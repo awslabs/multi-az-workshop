@@ -13,13 +13,15 @@ const ARTIFACT_EXPIRY = '7 days';
 /**
  * Base image for every job. `node:22-alpine` is small, multi-arch, ships
  * npm/yarn via corepack, and Alpine's apk repo carries the rest of the toolchain
- * (aws-cli, git, python, bash). Every job uses it except build:docker.
+ * (aws-cli, git, python, bash). Every job uses it except build:docker. Pulled from ECR Public's
+ * mirror of Docker Hub's official images: the runners' anonymous Docker Hub pulls hit its rate limit
+ * ("toomanyrequests", the template's CI, Dec 2026), which fails the job before it starts.
  *
  * Container builds (kaniko executor image, then a crane push in the deploy) are emitted ONLY
  * when containerImages is true. The shared GitLab runner fleet blocks Docker-in-Docker
  * (seccomp) and rootless podman/buildah (CLONE_NEWUSER), hence kaniko.
  */
-const BASE_IMAGE = `node:${NODE_MAJOR}-alpine`;
+const BASE_IMAGE = `public.ecr.aws/docker/library/node:${NODE_MAJOR}-alpine`;
 
 /**
  * Pre-job toolchain install for every job. `corepack enable` works because
