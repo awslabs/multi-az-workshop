@@ -38,29 +38,29 @@
   "EC2_AMI_ARM64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
-    "version": "al2023-ami-2023.12.20261127.0-kernel-6.18-arm64",
+    "version": "al2023-ami-2023.12.20261204.0-kernel-6.18-arm64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-028e9a97970c94f21",
-      "ap-southeast-2": "ami-066d7af73f2fc48cb",
-      "eu-west-1": "ami-045c7b3c3ad6e4cc1",
-      "us-east-1": "ami-0358f644d7299878d",
-      "us-east-2": "ami-0764618e562d41deb",
-      "us-west-2": "ami-04a40498014ca416b"
+      "ap-southeast-1": "ami-0ab7d9cfc30047a18",
+      "ap-southeast-2": "ami-0b9d3a33ecc553e31",
+      "eu-west-1": "ami-015ec6c5e3411393b",
+      "us-east-1": "ami-0b8bfede19f8da7aa",
+      "us-east-2": "ami-028f404646f554997",
+      "us-west-2": "ami-08b291e5d88fcf465"
     }
   },
   "EC2_AMI_X86_64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64",
-    "version": "al2023-ami-2023.12.20261127.0-kernel-6.18-x86_64",
+    "version": "al2023-ami-2023.12.20261204.0-kernel-6.18-x86_64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-09b1f4c7613f17e6c",
-      "ap-southeast-2": "ami-07300d93018670078",
-      "eu-west-1": "ami-08ac456738a92e157",
-      "us-east-1": "ami-000d209a4fc9822c4",
-      "us-east-2": "ami-07c7e8b60dec8165c",
-      "us-west-2": "ami-0fd83bac0b1385118"
+      "ap-southeast-1": "ami-099461df1174192cf",
+      "ap-southeast-2": "ami-0447ae07d2969fb2e",
+      "eu-west-1": "ami-0e8ff21ef0d2515c8",
+      "us-east-1": "ami-03131b864b200af53",
+      "us-east-2": "ami-081aabab07ca5f9f3",
+      "us-west-2": "ami-06c835a3034dd8168"
     }
   },
   "KUBECTL": {
@@ -100,7 +100,7 @@
   "ALPINE": {
     "kind": "container-image",
     "image": "public.ecr.aws/docker/library/alpine",
-    "version": "3.24.4",
+    "version": "3.25.0",
     "update": "minor",
     "note": "the app image's base (build/dockerfile)"
   },
