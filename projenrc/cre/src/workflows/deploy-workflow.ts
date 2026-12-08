@@ -32,15 +32,15 @@
  */
 
 import { GithubWorkflow } from 'projen/lib/github';
-import { UpgradeDependenciesSchedule } from 'projen/lib/javascript';
 import type { GitHub } from 'projen/lib/github';
 import { JobPermission } from 'projen/lib/github/workflows-model';
 import type { JobStep } from 'projen/lib/github/workflows-model';
+import { UpgradeDependenciesSchedule } from 'projen/lib/javascript';
+import { ACTIONS, DEPLOY_CONCURRENCY, ON_MAIN, projenJobSetup, secretsEnv } from './actions';
 import { addGithubApproval } from './approval';
 import { craneInstall } from './container-tools';
 import { GITHUB, PRUNE_JOB, render, RUNNER_ROLE_VARIABLE, UPLOAD_JOB } from '../components/stack-jobs';
 import type { JobValue, StackJob } from '../components/stack-jobs';
-import { ACTIONS, DEPLOY_CONCURRENCY, ON_MAIN, projenJobSetup, secretsEnv } from './actions';
 
 /** The build job's artifact carrying dist/content.zip. */
 const CONTENT_ARTIFACT = 'content';

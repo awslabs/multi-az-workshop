@@ -85,7 +85,7 @@ export class ConstructModules extends Component {
 export function installConstructModules(outdir: string, modules: readonly CreModule[], templateDir: (outdir: string) => string): void {
   if (process.env.CI || (process.env.JEST_WORKER_ID && !process.env.CRE_TEST_SYNC_CONSTRUCTS)) return;
   const tpl = templateDir(outdir);
-  if (!tpl) return;   // the steering says how to get a clone
+  if (!tpl) return; // the steering says how to get a clone
   const read = (p: string) => { try { return JSON.parse(fs.readFileSync(p, 'utf-8')); } catch { return {}; } };
   const pin: string | undefined = read(path.join(outdir, 'projenrc', 'cre', 'SOURCE.json')).templateSha;
   const installed = read(path.join(outdir, CRE_CONSTRUCTS_DIR, 'package.json'));

@@ -7,28 +7,28 @@ import type { JobStep } from 'projen/lib/github/workflows-model';
 import { NodePackageManager, UpdateSnapshot, UpgradeDependenciesSchedule } from 'projen/lib/javascript';
 import { createBuildTasks, VERSIONS_FILE } from './components/build-tasks';
 import { CdkVersionEntry, cdkVersion } from './components/cdk-version';
-import { pinActions } from './components/github-actions';
-import { pythonProblem } from './components/python-check';
 import { createDeployTasks, DEFAULT_BINDLE_ID } from './components/deploy-tasks';
 import { refuseUnretriedDownloads } from './components/download-check';
 import { createGitTasks } from './components/git-tasks';
 import type { GitProvider } from './components/git-tasks';
+import { pinActions } from './components/github-actions';
+import { pythonProblem } from './components/python-check';
 import { createSkillsTasks } from './components/skills-tasks';
 import { stackJobs, VERSIONS_ROLE_VARIABLE } from './components/stack-jobs';
 import { cdkAppCommand, IAM_CONTROL_PLANE_REGION, planStacks, PLAN_FILE, readPlan, writePlanFile } from './components/stack-plan';
 import type { CrePartition, PlannedStack } from './components/stack-plan';
 import { createSteering, templateClone } from './components/steering';
-import { ConstructModules, CreModule, installConstructModules, moduleSteering, resolveModules } from './modules';
-import { LocalOnlyFiles, localOnlyIgnores } from './local-only';
 import { createTemplateTasks } from './components/template-tasks';
 import { createToolingTasks } from './components/tooling-tasks';
 import type { ProjectLayout } from './layout';
+import { LocalOnlyFiles, localOnlyIgnores } from './local-only';
+import { ConstructModules, CreModule, installConstructModules, moduleSteering, resolveModules } from './modules';
 import { CRE_CONSTRUCTS_DIR, CRE_CONSTRUCTS_PACKAGE, CRE_SCRIPTS } from './paths';
+import { ACTIONS, NODE_MAJOR, secretsEnv } from './workflows/actions';
 import { GITHUB_QEMU_STEP } from './workflows/container-tools';
 import { createDeployWorkflow } from './workflows/deploy-workflow';
 import { createGitlabWorkflow, DEPLOY_ENVIRONMENT } from './workflows/gitlab-workflow';
 import { addAutoApproveWorkflow, addAutoQueueWorkflow, lintOnPullRequest } from './workflows/pr-automation';
-import { ACTIONS, NODE_MAJOR, secretsEnv } from './workflows/actions';
 
 /** The projen version the package is built and tested against. Bootstrap installs exactly this. */
 export const PROJEN_VERSION = '0.104.8';
@@ -364,9 +364,9 @@ export function addBuildMergeJob(project: awscdk.AwsCdkTypeScriptApp, github: Gi
           'set -euo pipefail',
           // A failed read fails the job (set -e), never a silent skip.
           // The REST read: its user.id is the account's numeric ID (gh pr view's author.id is a node ID).
-          `info=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" ` +
-            `--jq '[.state, .draft, .user.login, .user.id, .head.sha, ([.labels[].name] | join(","))] | @tsv')`,
-          `IFS=$'\\t' read -r state draft author author_id head labels <<<"$info"`,
+          'info=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" ' +
+            '--jq \'[.state, .draft, .user.login, .user.id, .head.sha, ([.labels[].name] | join(","))] | @tsv\')',
+          'IFS=$\'\\t\' read -r state draft author author_id head labels <<<"$info"',
           'trusted() { case " $TRUSTED_IDS " in *" $1 "*) return 0;; esac; return 1; }',
           'skip() { echo "Not merging: $1."; exit 0; }',
           '[ "$state" = open ] || skip "the PR is $state"',
@@ -874,25 +874,27 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
       guardGithubUpgradeBranch(this);
       upgradeWithVersionsRole(this, IAM_CONTROL_PLANE_REGION[options.partition ?? 'aws']);
       if (mergeMode === 'workflow') addBuildMergeJob(this, options.github!);
-      if (!options.disableDeploy) createDeployWorkflow(this.github!, {
-        preBuildSteps: githubPreBuildSteps(options),
-        buildSecrets,
-        release: typeOptions.release,
-        nonDeployPaths: typeOptions.nonDeployPaths,
-        guidePaths: typeOptions.guidePaths,
-        releasePaths: typeOptions.releasePaths,
-        teardownAfterDeploy: options.teardownAfterDeploy,
-        containerImages,
-        projectName: this.name,
-        credentialsRegion: IAM_CONTROL_PLANE_REGION[options.partition ?? 'aws'],
-        partition: options.partition,
-        jobs,
-        pruneAssets: options.pruneAssets,
-        roleDurationSeconds: GITHUB_ROLE_SECONDS,
-        publicRepo: mergeMode === 'auto-merge',
-        environment: options.github!.visibility === 'public' ? DEPLOY_ENVIRONMENT : undefined,
-        approval: this.deployApproval,
-      });
+      if (!options.disableDeploy) {
+        createDeployWorkflow(this.github!, {
+          preBuildSteps: githubPreBuildSteps(options),
+          buildSecrets,
+          release: typeOptions.release,
+          nonDeployPaths: typeOptions.nonDeployPaths,
+          guidePaths: typeOptions.guidePaths,
+          releasePaths: typeOptions.releasePaths,
+          teardownAfterDeploy: options.teardownAfterDeploy,
+          containerImages,
+          projectName: this.name,
+          credentialsRegion: IAM_CONTROL_PLANE_REGION[options.partition ?? 'aws'],
+          partition: options.partition,
+          jobs,
+          pruneAssets: options.pruneAssets,
+          roleDurationSeconds: GITHUB_ROLE_SECONDS,
+          publicRepo: mergeMode === 'auto-merge',
+          environment: options.github!.visibility === 'public' ? DEPLOY_ENVIRONMENT : undefined,
+          approval: this.deployApproval,
+        });
+      }
     } else {
       createGitlabWorkflow(this, {
         containerImages,

@@ -214,8 +214,15 @@ function upgradeJob(credentialsRegion: string): gitlab.Job {
 export function createGitlabWorkflow(
   project: awscdk.AwsCdkTypeScriptApp,
   opts: {
-    credentialsRegion: string; containerImages?: boolean; jobs: readonly StackJob[]; defaults: JobDefaults;
-    pruneAssets?: boolean; disableDeploy?: boolean; teardownAfterDeploy?: boolean; pythonTests?: boolean; release?: boolean;
+    credentialsRegion: string;
+    containerImages?: boolean;
+    jobs: readonly StackJob[];
+    defaults: JobDefaults;
+    pruneAssets?: boolean;
+    disableDeploy?: boolean;
+    teardownAfterDeploy?: boolean;
+    pythonTests?: boolean;
+    release?: boolean;
     /** Paths a release's code check leaves out (a workshop's guide and docs). GitLab deploys every change. */
     nonDeployPaths?: readonly string[];
     /** Paths an automatic release is made for (CRE_RELEASE_PATHS; release.py). */
@@ -435,8 +442,12 @@ export function createGitlabWorkflow(
       needs: [{ job: 'build:package', artifacts: true },
         ...[UPLOAD_JOB.gitlab, ...opts.jobs.map((j) => j.gitlabJob)].map((job) => ({ job, artifacts: false }))],
       // The whole history and every tag: the next version follows the latest one.
-      variables: { GIT_DEPTH: '0', CRE_RELEASE_TRIGGER: 'deploy', CRE_RELEASE_IGNORE: (opts.nonDeployPaths ?? []).join(' '),
-        CRE_RELEASE_PATHS: (opts.releasePaths ?? []).join(' ') },
+      variables: {
+        GIT_DEPTH: '0',
+        CRE_RELEASE_TRIGGER: 'deploy',
+        CRE_RELEASE_IGNORE: (opts.nonDeployPaths ?? []).join(' '),
+        CRE_RELEASE_PATHS: (opts.releasePaths ?? []).join(' '),
+      },
       script: ['npx projen release'],
     };
     // By hand: the pipeline's commit, once this pipeline's deploy succeeded (its needs), so the
@@ -451,8 +462,12 @@ export function createGitlabWorkflow(
       resourceGroup: 'release',
       needs: [{ job: 'build:package', artifacts: true },
         ...[UPLOAD_JOB.gitlab, ...opts.jobs.map((j) => j.gitlabJob)].map((job) => ({ job, artifacts: false }))],
-      variables: { GIT_DEPTH: '0', CRE_RELEASE_TRIGGER: 'manual', CRE_RELEASE_IGNORE: (opts.nonDeployPaths ?? []).join(' '),
-        CRE_DEPLOYED_SHA: '$CI_COMMIT_SHA' },
+      variables: {
+        GIT_DEPTH: '0',
+        CRE_RELEASE_TRIGGER: 'manual',
+        CRE_RELEASE_IGNORE: (opts.nonDeployPaths ?? []).join(' '),
+        CRE_DEPLOYED_SHA: '$CI_COMMIT_SHA',
+      },
       script: ['npx projen release'],
     };
   }

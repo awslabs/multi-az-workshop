@@ -27,6 +27,6 @@ export function refuseUnretriedDownloads(tasks: readonly Task[]): void {
   if (names.length === 0) return;
   throw new Error(
     `cre: task ${names.map((n) => `'${n}'`).join(', ')} runs curl without retries, so one 504 fails the build. ` +
-    `Add CURL_RETRY to the curl (import { CURL_RETRY } from './projenrc/cre/src'): \`curl -fsSL \${CURL_RETRY} ...\`, or \`curlRetry(1800)\` for a large file.`,
+    'Add CURL_RETRY to the curl (import { CURL_RETRY } from \'./projenrc/cre/src\'): `curl -fsSL ${CURL_RETRY} ...`, or `curlRetry(1800)` for a large file.',
   );
 }

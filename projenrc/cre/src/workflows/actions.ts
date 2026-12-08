@@ -31,7 +31,7 @@ export const NODE_MAJOR = '22';
  */
 export function projenJobSetup(fullHistory = false) {
   return [
-    { name: 'Checkout', uses: ACTIONS.checkout, with: { 'ref': '${{ github.sha }}', ...(fullHistory ? { 'fetch-depth': 0 } : {}) } },
+    { name: 'Checkout', uses: ACTIONS.checkout, with: { ref: '${{ github.sha }}', ...(fullHistory ? { 'fetch-depth': 0 } : {}) } },
     { name: 'Setup Node.js', uses: ACTIONS.setupNode, with: { 'node-version': NODE_MAJOR } },
     { name: 'Enable Corepack', run: 'corepack enable' },
     { name: 'Install dependencies', run: 'yarn install --immutable' },
