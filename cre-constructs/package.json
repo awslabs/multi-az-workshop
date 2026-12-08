@@ -5,7 +5,7 @@
   "description": "CRE construct library, installed from cre-demo-template/constructs/src. Do not edit: change it in cre-demo-template; npx projen installs the modules .projenrc.ts lists.",
   "main": "index.ts",
   "types": "index.ts",
-  "creTemplateSha": "92104fb62f09999c766b1e9110a25ba53f29e3ec",
+  "creTemplateSha": "568b810663417cb686dead8cb23a9b3a713af0bd",
   "creModules": [
     "ecr-import"
   ]

@@ -136,12 +136,8 @@ export function stackJobs(planned: readonly PlannedStack[], defaults: JobDefault
     // A job deploying as another account's role names the app account's bucket from the runner role's ARN.
     if (s.assumeRole) variables.add(RUNNER_ROLE_VARIABLE);
     const credentials: Extract<JobValue, { kind: 'var' }> = s.assumeRole
-      ? {
-        kind: 'var',
-        name: s.assumeRole.variable,
-        optional: s.assumeRole.optional,
-        fallback: s.assumeRole.optional ? RUNNER_ROLE_VARIABLE : undefined,
-      }
+      ? { kind: 'var', name: s.assumeRole.variable, optional: s.assumeRole.optional,
+        fallback: s.assumeRole.optional ? RUNNER_ROLE_VARIABLE : undefined }
       : { kind: 'var', name: RUNNER_ROLE_VARIABLE, optional: false };
     const env: Record<string, JobValue> = {
       STACK_NAME: lit(s.id),

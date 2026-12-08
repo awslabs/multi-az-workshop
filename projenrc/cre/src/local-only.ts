@@ -51,7 +51,7 @@ export function ciScriptsFor(shape: CiShape): string[] {
   const drop = new Set<string>();
   const images = ['build/container-plan.py', 'build/deploy-docker.py', 'build/image-tags.py'];
   if (!shape.containerImages) [...images, 'build/build-docker.py', 'build/kaniko-build.sh'].forEach((x) => drop.add(x));
-  else drop.add(shape.github ? 'build/kaniko-build.sh' : 'build/build-docker.py'); // the provider's image build
+  else drop.add(shape.github ? 'build/kaniko-build.sh' : 'build/build-docker.py');   // the provider's image build
   if (!shape.workshop) ['build/publish.py', 'build/release.py', 'build/workshop.py'].forEach((x) => drop.add(x));
   if (!shape.failureScenario) ['failure-scenario/clean-purity-scan.py', 'failure-scenario/ground-truth-check.py'].forEach((x) => drop.add(x));
   if (shape.disableDeploy) {
@@ -109,9 +109,9 @@ export class LocalOnlyFiles extends Component {
   public override synthesize(): void {
     if (process.env.CI || process.env.JEST_WORKER_ID) return;
     const out = this.project.outdir;
-    if (fs.existsSync(path.join(out, 'projenrc', 'cre', 'scripts', 'git', 'push.py'))) return; // already here
+    if (fs.existsSync(path.join(out, 'projenrc', 'cre', 'scripts', 'git', 'push.py'))) return;   // already here
     const tpl = this.templateDir(out);
-    if (!tpl) return; // the steering component says how to get one
+    if (!tpl) return;   // the steering component says how to get one
     const problem = restoreLocalOnly(tpl, out);
     if (problem) {
       console.error(`cre: npx projen FAILED: ${problem}`);

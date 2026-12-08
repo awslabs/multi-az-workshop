@@ -1,14 +1,14 @@
-import { SampleFile } from 'projen';
-import { Version } from 'projen/lib/version';
 import { createFailureScenarioChecks } from './components/tooling-tasks';
-import { createContentspec } from './components/workshop-studio';
-import type { WorkshopStudioOptions } from './components/workshop-studio';
 import { CreDemoTemplateApp } from './cre-demo-template-app';
 import type { CreDemoTemplateAppOptions } from './cre-demo-template-app';
 import { FAILURE_SCENARIO_LAYOUT, STANDARD_LAYOUT } from './layout';
+import { SampleFile } from 'projen';
+import { Version } from 'projen/lib/version';
 import { CreModule } from './modules';
 import { CRE_SCRIPTS } from './paths';
 import { createGithubPublishWorkflow, createGitlabPublishJob } from './workflows/publish-workflow';
+import { createContentspec } from './components/workshop-studio';
+import type { WorkshopStudioOptions } from './components/workshop-studio';
 
 /**
  * A demo of a product, solution or pattern: a reference for what good looks like, built fast on
@@ -122,17 +122,12 @@ export const WORKSHOP_RELEASE_PATHS = ['content/**', 'static/**', 'contentspec.y
 export class CreWorkshopStudio extends CreDemoTemplateApp {
   constructor(options: CreWorkshopStudioOptions) {
     if (options.containerImages) {
-      throw new Error('CreWorkshopStudio: no containerImages: a team account has no ECR repository of ours. Ship an image (or a Helm chart) as an S3 asset with CreEcrImport (CreModule.ECR_IMPORT) instead.');
+      throw new Error("CreWorkshopStudio: no containerImages: a team account has no ECR repository of ours. Ship an image (or a Helm chart) as an S3 asset with CreEcrImport (CreModule.ECR_IMPORT) instead.");
     }
     // The build tool's location, one secret per platform: the PR build and the deploy's build read it.
     super(options, STANDARD_LAYOUT, 'workshop-studio.md', ['workshop-content.md'], [],
-      {
-        buildSecrets: BUILD_TOOL_SECRETS,
-        release: true,
-        nonDeployPaths: WORKSHOP_NON_DEPLOY_PATHS,
-        releasePaths: WORKSHOP_RELEASE_PATHS,
-        guidePaths: WORKSHOP_GUIDE_PATHS,
-      });
+      { buildSecrets: BUILD_TOOL_SECRETS, release: true, nonDeployPaths: WORKSHOP_NON_DEPLOY_PATHS,
+        releasePaths: WORKSHOP_RELEASE_PATHS, guidePaths: WORKSHOP_GUIDE_PATHS });
     // The build stages each top-level template into static/ (built, never committed), and checks the
     // whole workshop with Workshop Studio's own build before anything is zipped or deployed.
     // The templates: every top-level stack.

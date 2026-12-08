@@ -17,7 +17,7 @@ import type { JobStep } from 'projen/lib/github/workflows-model';
  * The event carries no PR, so each job looks it up and acts only when every check passes
  * (PR_GATE): exactly one open PR into the default branch whose head is the commit that was built;
  * its head repository is this repository (never a fork); its author, the account whose push
- * started the build, and whoever re-ran it are trusted; it has the job's label. The approval is of that commit, and
+ * started the build, and whoever re-ran it are trusted (by numeric account ID, never by login); it has the job's label. The approval is of that commit, and
  * auto-merge is pinned to it, so a commit pushed later needs its own build and approval. Nothing is
  * checked out and no artifact is read; the event's values reach the shell only through `env:`.
  *
@@ -28,8 +28,8 @@ import type { JobStep } from 'projen/lib/github/workflows-model';
 export const BUILD_WORKFLOW_NAME = 'build';
 
 export interface PrAutomationOptions {
-  /** Who may author the PR and push the commit (trustedAuthors). */
-  readonly trusted: readonly string[];
+  /** The numeric IDs of who may author the PR and push the commit, space-separated (trustedIds). */
+  readonly trusted: string;
   /** The repository's default branch. */
   readonly defaultBranch: string;
   /** The token step for auto-merge (the App's: a GITHUB_TOKEN merge starts no workflow). */
@@ -50,19 +50,20 @@ export const PR_GATE = [
   'set -- $prs',
   'if [ "$#" != 1 ]; then echo "No single open PR from this repository at $HEAD_SHA (found: ${prs:-none}): nothing to do."; exit 0; fi',
   'pr="$1"',
-  'author="$(gh api "repos/$GH_REPO/pulls/$pr" --jq .user.login)"',
+  // Accounts are compared by numeric ID: a renamed account's old login can be registered by anyone.
+  'IFS=$\'\\t\' read -r author author_id <<<"$(gh api "repos/$GH_REPO/pulls/$pr" --jq \'[.user.login, .user.id] | @tsv\')"',
   'labels="$(gh api "repos/$GH_REPO/pulls/$pr" --jq \'[.labels[].name] | join(" ")\')"',
-  'trusted() { case " $TRUSTED " in *" $1 "*) return 0;; esac; return 1; }',
-  'if ! trusted "$author"; then echo "PR #$pr is by $author, who isn\'t trusted: nothing to do."; exit 0; fi',
-  'if ! trusted "$PUSHER"; then echo "The build of PR #$pr ran for a push by $PUSHER, who isn\'t trusted: nothing to do."; exit 0; fi',
+  'trusted() { case " $TRUSTED_IDS " in *" $1 "*) return 0;; esac; return 1; }',
+  'if ! trusted "$author_id"; then echo "PR #$pr is by $author (ID $author_id), who isn\'t trusted: nothing to do."; exit 0; fi',
+  'if ! trusted "$PUSHER_ID"; then echo "The build of PR #$pr ran for a push by $PUSHER (ID $PUSHER_ID), who isn\'t trusted: nothing to do."; exit 0; fi',
   // A re-run counts as its starter's: someone untrusted re-running a build approves nothing.
-  'if ! trusted "$RERUN_BY"; then echo "The build of PR #$pr was run by $RERUN_BY, who isn\'t trusted: nothing to do."; exit 0; fi',
+  'if ! trusted "$RERUN_BY_ID"; then echo "The build of PR #$pr was run by $RERUN_BY (ID $RERUN_BY_ID), who isn\'t trusted: nothing to do."; exit 0; fi',
   'has=""; for l in $LABELS; do case " $labels " in *" $l "*) has=1;; esac; done',
   'if [ -z "$has" ]; then echo "PR #$pr has none of the labels $LABELS: nothing to do."; exit 0; fi',
   'echo "pr=$pr" >> "$GITHUB_OUTPUT"',
 ].join('\n');
 
-function gateStep(trusted: readonly string[], defaultBranch: string, labels: string[], token: string): JobStep {
+function gateStep(trusted: string, defaultBranch: string, labels: string[], token: string): JobStep {
   return {
     name: 'The PR this build was for, if it qualifies',
     id: 'gate',
@@ -71,9 +72,11 @@ function gateStep(trusted: readonly string[], defaultBranch: string, labels: str
       GH_REPO: '${{ github.repository }}',
       HEAD_SHA: '${{ github.event.workflow_run.head_sha }}',
       PUSHER: '${{ github.event.workflow_run.actor.login }}',
+      PUSHER_ID: '${{ github.event.workflow_run.actor.id }}',
       RERUN_BY: '${{ github.event.workflow_run.triggering_actor.login }}',
+      RERUN_BY_ID: '${{ github.event.workflow_run.triggering_actor.id }}',
       BASE: defaultBranch,
-      TRUSTED: trusted.join(' '),
+      TRUSTED_IDS: trusted,
       LABELS: labels.join(' '),
     },
     run: PR_GATE,

@@ -8,7 +8,7 @@ const project = new CreWorkshopStudio({
   name: 'multi-az-workshop',
   description: 'The multi-AZ resilience patterns workshop',
   repository: 'https://github.com/awslabs/multi-az-workshop',
-  github: { username: 'hakenmt', appSlug: 'aws-cre-automation-mhaken', visibility: 'public' },
+  github: { user: { login: 'hakenmt', id: 17982823 }, appSlug: 'aws-cre-automation-mhaken', appBotId: 345531421, visibility: 'public' },
   // The stacks come from the CDK app (src/cdk/app.ts): every top-level stack is a CreStack with its
   // region, and every parameter the pipeline passes is a CreCfnParameter. Guide: cre-pipelines.md.
   constructModules: [CreModule.ECR_IMPORT],
