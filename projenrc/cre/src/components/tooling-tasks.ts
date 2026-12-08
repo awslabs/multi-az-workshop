@@ -14,7 +14,7 @@ export interface SetupInput {
   readonly githubEnvironment?: string;
   /** GitHub: the builder's automation App. */
   readonly githubAppSlug?: string;
-  /** GitHub: deployApproval is on, so setup:repo makes the approval environment. */
+  /** GitHub: deployApproval is on, so setup:repo and setup:github-public make the approval environment. */
   readonly githubApproval?: boolean;
 }
 
@@ -63,11 +63,11 @@ export function unbootstrapArgs(input: SetupInput): string[] {
   return ['--project', input.name, '--provider', input.provider, '--partition', input.partition ?? 'aws'];
 }
 
-/** github_public.py's fixed switches: the repo, the project, the App and the partition. */
+/** github_public.py's fixed switches: the repo, the project, the App, the partition and, with deployApproval, its environment. */
 export function githubPublicArgs(input: SetupInput): string[] {
   if (!input.githubAppSlug) throw new Error('setup:github-public: github.appSlug is required');
   return ['--repo', repositoryPath(input.repository).join('/'), '--project', input.name, '--app-slug', input.githubAppSlug,
-    '--partition', input.partition ?? 'aws'];
+    '--partition', input.partition ?? 'aws', ...(input.githubApproval ? ['--approval-environment', APPROVAL_ENVIRONMENT] : [])];
 }
 
 /**

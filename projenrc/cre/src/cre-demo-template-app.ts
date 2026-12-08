@@ -40,15 +40,25 @@ export const PROJEN_VERSION = '0.104.8';
  */
 export type GitlabOptions = Record<string, never>;
 
+/**
+ * A GitHub account the PR automation trusts: its login (for people to read) and its numeric ID,
+ * which the workflows compare. A login can be renamed and then registered by someone else; the ID
+ * never changes and is never reused. `gh api users/<login> --jq .id` gives it.
+ */
+export interface GithubUser {
+  readonly login: string;
+  readonly id: number;
+}
+
 export interface GithubOptions {
-  /** The builder's GitHub username, trusted by projen's auto-approve and auto-queue workflows. */
-  readonly username: string;
+  /** The builder's GitHub account (setup writes it), trusted by the auto-approve and auto-queue workflows. */
+  readonly user: GithubUser;
   /**
-   * Other people whose PRs auto-approve and auto-queue act on, as for `username` (teammates who push
-   * to this repo). Everyone else's PRs wait for a human approval. GitHub logins.
+   * Other people whose PRs auto-approve and auto-queue act on, as for `user` (teammates who push
+   * to this repo). Everyone else's PRs wait for a human approval.
    * @default []
    */
-  readonly trustedUsers?: string[];
+  readonly trustedUsers?: GithubUser[];
   /**
    * The builder's GitHub App (`aws-cre-automation-<alias>`, made by `npx projen setup:github-app`)
    * that projen's workflows push, open PRs and merge with (dependency upgrades, self-mutation,
@@ -60,6 +70,12 @@ export interface GithubOptions {
    * upgrade PR and a merge would never deploy.
    */
   readonly appSlug: string;
+  /**
+   * The numeric ID of the App's `<appSlug>[bot]` account (setup writes it:
+   * `gh api users/<appSlug>%5Bbot%5D --jq .id`), which auto-approve trusts. A deleted and re-made
+   * App's bot has a new ID: until this is updated, its PRs wait for a human approval.
+   */
+  readonly appBotId: number;
   /**
    * The repo's visibility on GitHub, which decides how PRs merge and where the deploy runs:
    *  - `private`: the build workflow merges a PR after its build passes (GitHub's free plan can't
@@ -82,14 +98,29 @@ export const CONVENTIONAL_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', '
 
 const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 
-/** Who opens the PRs auto-approve and auto-queue act on: the builder, the App's bot, GitHub's bots. */
-export function trustedAuthors(github: GithubOptions): string[] {
-  const people = [github.username, ...(github.trustedUsers ?? [])];
+/** GitHub's own bots, by the IDs GitHub gives them (`gh api users/github-actions%5Bbot%5D --jq .id`). */
+export const GITHUB_BOTS: readonly GithubUser[] = [
+  { login: 'github-actions[bot]', id: 41898282 },
+  { login: 'dependabot[bot]', id: 49699333 },
+];
+
+/** Who opens the PRs auto-approve and auto-queue act on: the builder, the teammates, the App's bot, GitHub's bots. */
+export function trustedAuthors(github: GithubOptions): GithubUser[] {
+  const people = [github.user, ...(github.trustedUsers ?? [])];
   for (const u of people) {
     // A typo here leaves every PR of that person waiting for an approval nobody gives (#35c).
-    if (!GITHUB_LOGIN.test(u ?? '')) throw new Error(`github: '${u}' is not a GitHub login.`);
+    if (!GITHUB_LOGIN.test(u?.login ?? '')) throw new Error(`github: '${u?.login}' is not a GitHub login.`);
   }
-  return [...new Set(people), `${github.appSlug}[bot]`, 'github-actions[bot]', 'dependabot[bot]'];
+  const all = [...people, { login: `${github.appSlug}[bot]`, id: github.appBotId }, ...GITHUB_BOTS];
+  for (const u of all) {
+    if (!Number.isSafeInteger(u.id) || u.id <= 0) throw new Error(`github: ${u.login}'s id must be its numeric GitHub ID, not '${u.id}'.`);
+  }
+  return all.filter((u, i) => all.findIndex((v) => v.id === u.id) === i);
+}
+
+/** The trusted accounts' IDs, space-separated: what the workflows compare (TRUSTED_IDS). */
+export function trustedIds(github: GithubOptions): string {
+  return trustedAuthors(github).map((u) => u.id).join(' ');
 }
 
 /**
@@ -297,7 +328,7 @@ const VERSIONS_ARTIFACT = 'versions';
 export function addBuildMergeJob(project: awscdk.AwsCdkTypeScriptApp, github: GithubOptions): void {
   const wf = project.github?.tryFindWorkflow('build');
   if (!wf) throw new Error('cre: no build workflow to add the merge job to.');
-  const trusted = trustedAuthors(github).join(' ');
+  const trusted = trustedIds(github);
   wf.addJob('merge', {
     needs: ['build'],
     runsOn: ['ubuntu-latest'],
@@ -323,25 +354,27 @@ export function addBuildMergeJob(project: awscdk.AwsCdkTypeScriptApp, github: Gi
           GH_REPO: '${{ github.repository }}',
           PR_NUMBER: '${{ github.event.pull_request.number }}',
           HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
-          // Who triggered this build: the pusher of a new commit, the labeler, the opener.
+          // Who triggered this build: the pusher of a new commit, the labeler, the opener. IDs, not
+          // logins: a renamed account's login can be registered by someone else.
           SENDER: '${{ github.event.sender.login }}',
-          TRUSTED: trusted,
+          SENDER_ID: '${{ github.event.sender.id }}',
+          TRUSTED_IDS: trusted,
         },
         run: [
           'set -euo pipefail',
           // A failed read fails the job (set -e), never a silent skip.
-          'info=$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json state,isDraft,author,headRefOid,labels ' +
-            '--jq \'[.state, .isDraft, .author.login, .headRefOid, ([.labels[].name] | join(","))] | @tsv\')',
-          'IFS=$\'\\t\' read -r state draft author head labels <<<"$info"',
-          // gh reports an App author as app/<slug>; the trusted list names it <slug>[bot].
-          'case "$author" in app/*) author="${author#app/}[bot]" ;; esac',
+          // The REST read: its user.id is the account's numeric ID (gh pr view's author.id is a node ID).
+          'info=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" ' +
+            '--jq \'[.state, .draft, .user.login, .user.id, .head.sha, ([.labels[].name] | join(","))] | @tsv\')',
+          'IFS=$\'\\t\' read -r state draft author author_id head labels <<<"$info"',
+          'trusted() { case " $TRUSTED_IDS " in *" $1 "*) return 0;; esac; return 1; }',
           'skip() { echo "Not merging: $1."; exit 0; }',
-          '[ "$state" = OPEN ] || skip "the PR is $state"',
+          '[ "$state" = open ] || skip "the PR is $state"',
           '[ "$draft" = false ] || skip "the PR is a draft"',
           'case ",$labels," in *,auto-merge,*) ;; *) skip "no auto-merge label" ;; esac',
-          'case " $TRUSTED " in *" $author "*) ;; *) skip "$author is not a trusted author" ;; esac',
+          'trusted "$author_id" || skip "$author (ID $author_id) is not a trusted author"',
           // A commit someone untrusted pushed onto a trusted author's PR waits for a person (review 10b D8).
-          'case " $TRUSTED " in *" $SENDER "*) ;; *) skip "this build was started by $SENDER, who is not trusted" ;; esac',
+          'trusted "$SENDER_ID" || skip "this build was started by $SENDER (ID $SENDER_ID), who is not trusted"',
           '[ "$head" = "$HEAD_SHA" ] || skip "the PR moved on to $head; its own build merges it"',
           'gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --squash --match-head-commit "$HEAD_SHA"',
         ].join('\n'),
@@ -428,7 +461,10 @@ export interface CreDemoTemplateAppBaseOptions {
    * teardown and publish workflows too (src/workflows/approval.ts). GitHub: an `approve` job in the
    * `AWS-approval` environment, whose reviewer setup:repo sets (the person who runs it). GitLab: a
    * play-button job the deploy waits for. A scheduled deploy (the daily image patch) waits too.
-   * @default true for a public GitHub repo, else false
+   * Off by default: on GitHub, main's protection already makes every merge a PR approved at its
+   * last push (a push dismisses the approval, and the last pusher can't give it), by a person or,
+   * for a trusted author's PR, by auto-approve.
+   * @default false
    */
   readonly deployApproval?: boolean;
 }
@@ -749,7 +785,7 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
     });
 
     this.gitProvider = isGithub ? 'github' : 'gitlab';
-    this.deployApproval = options.deployApproval ?? (isGithub && options.github!.visibility === 'public');
+    this.deployApproval = options.deployApproval ?? false;
     this.layout = layout;
     new CdkVersionEntry(this, cdk);
     const containerImages = options.containerImages ?? false;
@@ -831,7 +867,7 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
 
       // After a PR's successful build, from the default branch's copy (no pull_request_target).
       const credentials = projenCredentials(options.github!);
-      const automation = { trusted: trustedAuthors(options.github!), defaultBranch: 'main', tokenSteps: credentials.setupSteps, tokenRef: credentials.tokenRef };
+      const automation = { trusted: trustedIds(options.github!), defaultBranch: 'main', tokenSteps: credentials.setupSteps, tokenRef: credentials.tokenRef };
       addAutoApproveWorkflow(this.github!, automation);
       if (mergeMode === 'auto-merge') addAutoQueueWorkflow(this.github!, automation);
       lintOnPullRequest(this.github!);

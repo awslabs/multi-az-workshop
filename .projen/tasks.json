@@ -523,7 +523,7 @@
       "description": "Re-apply the GitHub repo's settings and set the CI/CD variables given (idempotent: only what differs changes). A variable that feeds a noEcho parameter is stored hidden.",
       "steps": [
         {
-          "exec": "python3 projenrc/cre/scripts/cresetup/repo.py github '--repo' 'awslabs/multi-az-workshop' '--app-slug' 'aws-cre-automation-mhaken' '--environment' 'AWS' '--approval-environment' 'AWS-approval' \"$@\"",
+          "exec": "python3 projenrc/cre/scripts/cresetup/repo.py github '--repo' 'awslabs/multi-az-workshop' '--app-slug' 'aws-cre-automation-mhaken' '--environment' 'AWS' \"$@\"",
           "receiveArgs": true
         }
       ]

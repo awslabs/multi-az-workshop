@@ -1,11 +1,11 @@
 import { gitlab } from 'projen';
 import type { awscdk } from 'projen';
-import { NODE_MAJOR } from './actions';
 import { GITLAB_APPROVE_JOB, gitlabApprovalJob } from './approval';
-import { craneInstall } from './container-tools';
 import { CREDENTIALS_VARIABLE, GITLAB, PRUNE_JOB, render, RUNNER_ROLE_VARIABLE, UPLOAD_JOB, VERSIONS_ROLE_VARIABLE } from '../components/stack-jobs';
 import type { JobDefaults, StackJob } from '../components/stack-jobs';
 import { CRE_SCRIPTS } from '../paths';
+import { NODE_MAJOR } from './actions';
+import { craneInstall } from './container-tools';
 
 /** How long build and deploy artifacts are kept: a retried job needs them (review N6). */
 const ARTIFACT_EXPIRY = '7 days';

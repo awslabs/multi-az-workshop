@@ -22,9 +22,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PUSHER: ${{ github.event.workflow_run.actor.login }}
+          PUSHER_ID: ${{ github.event.workflow_run.actor.id }}
           RERUN_BY: ${{ github.event.workflow_run.triggering_actor.login }}
+          RERUN_BY_ID: ${{ github.event.workflow_run.triggering_actor.id }}
           BASE: main
-          TRUSTED: hakenmt aws-cre-automation-mhaken[bot] github-actions[bot] dependabot[bot]
+          TRUSTED_IDS: 17982823 345531421 41898282 49699333
           LABELS: auto-approve auto-merge
         run: |-
           set -euo pipefail
@@ -32,12 +34,12 @@ jobs:
           set -- $prs
           if [ "$#" != 1 ]; then echo "No single open PR from this repository at $HEAD_SHA (found: ${prs:-none}): nothing to do."; exit 0; fi
           pr="$1"
-          author="$(gh api "repos/$GH_REPO/pulls/$pr" --jq .user.login)"
+          IFS=$'\t' read -r author author_id <<<"$(gh api "repos/$GH_REPO/pulls/$pr" --jq '[.user.login, .user.id] | @tsv')"
           labels="$(gh api "repos/$GH_REPO/pulls/$pr" --jq '[.labels[].name] | join(" ")')"
-          trusted() { case " $TRUSTED " in *" $1 "*) return 0;; esac; return 1; }
-          if ! trusted "$author"; then echo "PR #$pr is by $author, who isn't trusted: nothing to do."; exit 0; fi
-          if ! trusted "$PUSHER"; then echo "The build of PR #$pr ran for a push by $PUSHER, who isn't trusted: nothing to do."; exit 0; fi
-          if ! trusted "$RERUN_BY"; then echo "The build of PR #$pr was run by $RERUN_BY, who isn't trusted: nothing to do."; exit 0; fi
+          trusted() { case " $TRUSTED_IDS " in *" $1 "*) return 0;; esac; return 1; }
+          if ! trusted "$author_id"; then echo "PR #$pr is by $author (ID $author_id), who isn't trusted: nothing to do."; exit 0; fi
+          if ! trusted "$PUSHER_ID"; then echo "The build of PR #$pr ran for a push by $PUSHER (ID $PUSHER_ID), who isn't trusted: nothing to do."; exit 0; fi
+          if ! trusted "$RERUN_BY_ID"; then echo "The build of PR #$pr was run by $RERUN_BY (ID $RERUN_BY_ID), who isn't trusted: nothing to do."; exit 0; fi
           has=""; for l in $LABELS; do case " $labels " in *" $l "*) has=1;; esac; done
           if [ -z "$has" ]; then echo "PR #$pr has none of the labels $LABELS: nothing to do."; exit 0; fi
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
