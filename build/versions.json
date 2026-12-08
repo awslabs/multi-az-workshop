@@ -8,19 +8,19 @@
   "VPC_CNI": {
     "kind": "eks-addon",
     "addon": "vpc-cni",
-    "version": "v1.23.3-eksbuild.2",
+    "version": "v1.23.3-eksbuild.3",
     "update": "minor"
   },
   "KUBE_PROXY": {
     "kind": "eks-addon",
     "addon": "kube-proxy",
-    "version": "v1.35.3-eksbuild.69",
+    "version": "v1.35.3-eksbuild.75",
     "update": "minor"
   },
   "COREDNS": {
     "kind": "eks-addon",
     "addon": "coredns",
-    "version": "v1.14.7-eksbuild.35",
+    "version": "v1.14.7-eksbuild.42",
     "update": "minor"
   },
   "POD_IDENTITY_AGENT": {
