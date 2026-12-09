@@ -64,7 +64,7 @@ export interface GithubOptions {
    * that projen's workflows push, open PRs and merge with (dependency upgrades, self-mutation,
    * auto-merge): its slug, as in `https://github.com/apps/<slug>`. Its token is minted per run,
    * lasts an hour and reaches only the repositories it is installed on; its PRs are authored by
-   * `<slug>[bot]`, which auto-approve trusts. The repo needs the `PROJEN_APP_ID` and
+   * `<slug>[bot]`, which auto-approve trusts. The repo needs the `PROJEN_APP_ID`, `PROJEN_APP_CLIENT_ID` and
    * `PROJEN_APP_PRIVATE_KEY` secrets (setup:repo sets them). The workflow's own GITHUB_TOKEN can't
    * do this job: PRs and merges made with it start no workflows, so the build would never run on an
    * upgrade PR and a merge would never deploy.
@@ -346,7 +346,8 @@ export function addBuildMergeJob(project: awscdk.AwsCdkTypeScriptApp, github: Gi
         id: 'generate_token',
         uses: ACTIONS.createGithubAppToken,
         with: {
-          'app-id': '${{ secrets.PROJEN_APP_ID }}',
+          // client-id: the action's app-id is deprecated (projen's own token steps still write app-id).
+          'client-id': '${{ secrets.PROJEN_APP_CLIENT_ID }}',
           'private-key': '${{ secrets.PROJEN_APP_PRIVATE_KEY }}',
           'permission-contents': 'write',
           'permission-pull-requests': 'write',
