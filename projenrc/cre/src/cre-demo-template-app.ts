@@ -143,7 +143,9 @@ export function projenCredentials(github: GithubOptions): GithubCredentials {
  *    repo, which a free plan can't protect, so GitHub's own auto-merge would merge at once (seen
  *    live: PR #7 merged before its build ran, and the deploy ran untested).
  *  - `auto-merge`: GitHub's auto-merge, which main's branch protection (setup: the `build` check,
- *    one approval) makes wait for the build. For a public (or internal) repo.
+ *    one approval) makes wait for the build, then GitHub's merge queue (setup's ruleset), which
+ *    builds the PR on top of main before it lands (the build workflow runs on merge_group). For a
+ *    public (or internal) repo.
  * From `github.visibility` in .projenrc.ts (private when unset, the safe default: it merges only
  * after a build either way).
  */
@@ -324,6 +326,9 @@ const VERSIONS_ARTIFACT = 'versions';
  * open, labelled `auto-merge` (the git tasks add the labels just after opening it), a trusted
  * author, from this repository, and its head is still the commit that was built
  * (`--match-head-commit`); otherwise it skips. A newer commit's own build merges that one.
+ * A PR behind main is brought up to date instead (GitHub's update-branch, as the App, so the push
+ * starts a build): that build, of the PR on top of main, merges it. What a public repo's merge
+ * queue gives, as near as a repo without branch protection can.
  */
 export function addBuildMergeJob(project: awscdk.AwsCdkTypeScriptApp, github: GithubOptions): void {
   const wf = project.github?.tryFindWorkflow('build');
@@ -354,6 +359,7 @@ export function addBuildMergeJob(project: awscdk.AwsCdkTypeScriptApp, github: Gi
           GH_REPO: '${{ github.repository }}',
           PR_NUMBER: '${{ github.event.pull_request.number }}',
           HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+          BASE: '${{ github.event.pull_request.base.ref }}',
           // Who triggered this build: the pusher of a new commit, the labeler, the opener. IDs, not
           // logins: a renamed account's login can be registered by someone else.
           SENDER: '${{ github.event.sender.login }}',
@@ -376,6 +382,15 @@ export function addBuildMergeJob(project: awscdk.AwsCdkTypeScriptApp, github: Gi
           // A commit someone untrusted pushed onto a trusted author's PR waits for a person (review 10b D8).
           'trusted "$SENDER_ID" || skip "this build was started by $SENDER (ID $SENDER_ID), who is not trusted"',
           '[ "$head" = "$HEAD_SHA" ] || skip "the PR moved on to $head; its own build merges it"',
+          // Built on top of main, as a public repo's merge queue builds it: behind main, it is updated
+          // (main merged into it, pushed by the App so its build runs), and that build merges it.
+          'behind="$(gh api "repos/$GH_REPO/compare/$BASE...$HEAD_SHA" --jq .behind_by)"',
+          'if [ "$behind" != 0 ]; then',
+          '  gh api -X PUT "repos/$GH_REPO/pulls/$PR_NUMBER/update-branch" -f expected_head_sha="$HEAD_SHA" >/dev/null ' +
+            '|| skip "it is $behind commit(s) behind $BASE and GitHub could not update it (a conflict): a person resolves it"',
+          '  echo "Not merging yet: $behind commit(s) behind $BASE. Updated it; the build of the update merges it."',
+          '  exit 0',
+          'fi',
           'gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --squash --match-head-commit "$HEAD_SHA"',
         ].join('\n'),
       },
