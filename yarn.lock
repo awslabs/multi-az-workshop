@@ -194,14 +194,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@babel/parser@npm:^7.1.0, @babel/parser@npm:^7.20.7, @babel/parser@npm:^7.23.9, @babel/parser@npm:^7.29.17":
-  version: 7.29.17
-  resolution: "@babel/parser@npm:7.29.17"
+"@babel/parser@npm:^7.1.0, @babel/parser@npm:^7.20.7, @babel/parser@npm:^7.23.9, @babel/parser@npm:^7.29.17, @babel/parser@npm:^7.29.18":
+  version: 7.29.18
+  resolution: "@babel/parser@npm:7.29.18"
   dependencies:
-    "@babel/types": "npm:^7.29.17"
+    "@babel/types": "npm:^7.29.18"
   bin:
     parser: bin/babel-parser.js
-  checksum: 10c0/81c4c1bba9ce9a994ba50eae18bd33b5330e2bd6b65af7614751d68840121341f1d647d242ac0979ca31105a0fdd7fc1983314712cfcb57ca6b9a8482d1c1250
+  checksum: 10c0/61e0ee13ccecee2c3c547ad71f889c205f37a97c434fa5364470ac007e224ea25d8097e5c03cdea2eca470dbef88ec56633b331f655122aab34ddfcccc9dc6fb
   languageName: node
   linkType: hard
 
@@ -404,27 +404,27 @@ __metadata:
   linkType: hard
 
 "@babel/traverse@npm:^7.29.17":
-  version: 7.29.17
-  resolution: "@babel/traverse@npm:7.29.17"
+  version: 7.29.18
+  resolution: "@babel/traverse@npm:7.29.18"
   dependencies:
     "@babel/code-frame": "npm:^7.29.17"
     "@babel/generator": "npm:^7.29.17"
     "@babel/helper-globals": "npm:^7.29.17"
-    "@babel/parser": "npm:^7.29.17"
+    "@babel/parser": "npm:^7.29.18"
     "@babel/template": "npm:^7.29.17"
-    "@babel/types": "npm:^7.29.17"
+    "@babel/types": "npm:^7.29.18"
     debug: "npm:^4.3.1"
-  checksum: 10c0/e036de50f00cdbf6ed0bc7a49fdbf98db85caae6e3c4e9709544d40d9768ef5b25866abaf02aa1a2a5b34dabb8883b7ee24503cc1e84a9eb11980fa175419174
+  checksum: 10c0/51cb9d318e44b904b97118f9e1059ba5eded36e9dfa97bfaeddb11a093f2680cdd38cb02ae1f6dbb829eb289fd22a8fde8d399e48c268f1f6a93a39452bd7d88
   languageName: node
   linkType: hard
 
-"@babel/types@npm:^7.0.0, @babel/types@npm:^7.20.7, @babel/types@npm:^7.27.3, @babel/types@npm:^7.28.2, @babel/types@npm:^7.29.17":
-  version: 7.29.17
-  resolution: "@babel/types@npm:7.29.17"
+"@babel/types@npm:^7.0.0, @babel/types@npm:^7.20.7, @babel/types@npm:^7.27.3, @babel/types@npm:^7.28.2, @babel/types@npm:^7.29.17, @babel/types@npm:^7.29.18":
+  version: 7.29.18
+  resolution: "@babel/types@npm:7.29.18"
   dependencies:
     "@babel/helper-string-parser": "npm:^7.29.17"
     "@babel/helper-validator-identifier": "npm:^7.29.17"
-  checksum: 10c0/87295718c2ba76d67d6d0b53c4b0ccefe610bfb1637c622e0e69740cb11fb4537ad7ab6c6d07213b5fff6d323e1be31204bbc875248661a2a7aa7b245f6a2660
+  checksum: 10c0/4511d53b4533a22f1f31fb936f92009037b8b9449e0e7437d7970c3c18a4402f3e9be5af0625dc128d2e832f386eb624593edeb89813fdc1f4df7bf535f10656
   languageName: node
   linkType: hard
 
@@ -471,7 +471,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@conventional-changelog/git-client@npm:^3.1.0, @conventional-changelog/git-client@npm:^3.1.2":
+"@conventional-changelog/git-client@npm:^3.1.2, @conventional-changelog/git-client@npm:^3.2.0":
   version: 3.2.0
   resolution: "@conventional-changelog/git-client@npm:3.2.0"
   dependencies:
@@ -490,14 +490,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@conventional-changelog/template@npm:1.4.0":
-  version: 1.4.0
-  resolution: "@conventional-changelog/template@npm:1.4.0"
-  checksum: 10c0/052ac38b43f67b2572d101ced1dee2691a2ac3828cbc1041738cf1646b956ff0fb3e87258ec59f46eb2c3fcc9a68bb89f90b8dcb1e354880f2c71d8f5ef3a021
-  languageName: node
-  linkType: hard
-
-"@conventional-changelog/template@npm:^1.4.0":
+"@conventional-changelog/template@npm:1.4.1, @conventional-changelog/template@npm:^1.4.0":
   version: 1.4.1
   resolution: "@conventional-changelog/template@npm:1.4.1"
   checksum: 10c0/bb788a211075c0ab1d0e7b56ab0e90719a831947d26d8009728453917e54080533c6e4b97f79275e6980e54e22503accefa0fc1993d246361ef3f2afdee4b4fd
@@ -2323,11 +2316,11 @@ __metadata:
   linkType: hard
 
 "baseline-browser-mapping@npm:^2.11.37":
-  version: 2.11.42
-  resolution: "baseline-browser-mapping@npm:2.11.42"
+  version: 2.11.43
+  resolution: "baseline-browser-mapping@npm:2.11.43"
   bin:
     baseline-browser-mapping: dist/cli.cjs
-  checksum: 10c0/e0fa33efc4788843b1c0406676b9038e88463f63b738c26f45fa72496d626d78a6ace42727a6c9e6032497f965c3d1197b4fd80279fb44ff7089a0ca254b93e6
+  checksum: 10c0/739b367cf1b73f0ebecfc30d47e6a1f1731713329868499d782aac84fe432b43dd5d77400f7a42339250bf4f78211f22377082f51ffee2c1177bda2fed33ecc4
   languageName: node
   linkType: hard
 
@@ -2563,28 +2556,28 @@ __metadata:
   linkType: hard
 
 "commit-and-tag-version@npm:^13":
-  version: 13.5.0
-  resolution: "commit-and-tag-version@npm:13.5.0"
+  version: 13.6.0
+  resolution: "commit-and-tag-version@npm:13.6.0"
   dependencies:
     "@conventional-changelog/git-client": "npm:3.1.0"
-    "@conventional-changelog/template": "npm:1.4.0"
+    "@conventional-changelog/template": "npm:1.4.1"
     chalk: "npm:^6.0.1"
     conventional-changelog: "npm:8.1.3"
     conventional-changelog-config-spec: "npm:2.1.0"
-    conventional-changelog-conventionalcommits: "npm:10.4.0"
-    conventional-recommended-bump: "npm:12.1.0"
+    conventional-changelog-conventionalcommits: "npm:10.4.1"
+    conventional-recommended-bump: "npm:12.1.1"
     detect-indent: "npm:^7.0.2"
     detect-newline: "npm:^4.0.1"
     dotgitignore: "npm:^2.1.0"
-    fast-xml-parser: "npm:^5.11.2"
+    fast-xml-parser: "npm:^5.12.1"
     figures: "npm:^6.1.0"
     find-up: "npm:^8.0.0"
-    semver: "npm:^7.7.2"
-    yaml: "npm:^2.9.0"
+    semver: "npm:^7.8.6"
+    yaml: "npm:^2.9.1"
     yargs: "npm:^18.2.0"
   bin:
     commit-and-tag-version: bin/cli.js
-  checksum: 10c0/a7022bc029d0fc02694e50d446e61dda780c403d1b21f49c9be799ce2c0221e5ccc26941f033ef5774b010c3ca80b6e0343c810ee817060333cd37c525dbb514
+  checksum: 10c0/02539daca0d0ead5171f36847fd65acc0576c14af07bc0ff69dd1c425e2a5f0a6be08a3092738ba8d7bbcd2794afebb0aa06bc00b54d22907b13edf79bc0b464
   languageName: node
   linkType: hard
 
@@ -2609,12 +2602,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"conventional-changelog-conventionalcommits@npm:10.4.0":
-  version: 10.4.0
-  resolution: "conventional-changelog-conventionalcommits@npm:10.4.0"
+"conventional-changelog-conventionalcommits@npm:10.4.1":
+  version: 10.4.1
+  resolution: "conventional-changelog-conventionalcommits@npm:10.4.1"
   dependencies:
     "@conventional-changelog/template": "npm:^1.4.0"
-  checksum: 10c0/60d99d74e6fdba134fc4785c13f87df82b9cabd980b4390dc958a8abf75d6fe1fdad921f52fb75e02f01a376cfd194b9f506f1e7718041e522b5260b53273882
+  checksum: 10c0/a03c982c12255025cab0e3197b36e4a7e8cc411f20e8edc22cf86126db870093003472db1019103c6680804750638c96fa96da1c6738e506b790445de3c7b032
   languageName: node
   linkType: hard
 
@@ -2666,30 +2659,30 @@ __metadata:
   languageName: node
   linkType: hard
 
-"conventional-commits-parser@npm:^7.1.0, conventional-commits-parser@npm:^7.1.2":
-  version: 7.1.4
-  resolution: "conventional-commits-parser@npm:7.1.4"
+"conventional-commits-parser@npm:^7.1.2, conventional-commits-parser@npm:^7.1.4":
+  version: 7.1.5
+  resolution: "conventional-commits-parser@npm:7.1.5"
   dependencies:
     "@simple-libs/stream-utils": "npm:^2.0.0"
     argue-cli: "npm:^3.1.0"
   bin:
     conventional-commits-parser: ./dist/cli/index.js
-  checksum: 10c0/eef5686d5dde3e8bccaa29bb46cca4190d53143f3cde818191714be1dd41e040c9203728bf4e557c9f63e40817eaa1c4b178832350ae1520e2a607c39f31477b
+  checksum: 10c0/ac401c5dd7656a3e52690a8ae3db51f1b65a23bfd4167c51a2553b64b656bf878f8d6ca64f2c658e6b269807ff65f14b4d8d1cd976b8a7494e56b5771a1acefc
   languageName: node
   linkType: hard
 
-"conventional-recommended-bump@npm:12.1.0":
-  version: 12.1.0
-  resolution: "conventional-recommended-bump@npm:12.1.0"
+"conventional-recommended-bump@npm:12.1.1":
+  version: 12.1.1
+  resolution: "conventional-recommended-bump@npm:12.1.1"
   dependencies:
-    "@conventional-changelog/git-client": "npm:^3.1.0"
+    "@conventional-changelog/git-client": "npm:^3.2.0"
     argue-cli: "npm:^3.1.0"
     conventional-changelog-preset-loader: "npm:^6.0.1"
     conventional-commits-filter: "npm:^6.0.1"
-    conventional-commits-parser: "npm:^7.1.0"
+    conventional-commits-parser: "npm:^7.1.4"
   bin:
     conventional-recommended-bump: ./dist/cli/index.js
-  checksum: 10c0/1d559ac3054c26a1dba7097eb4b3779ce159f71cc9098c627ff934c2e2c91e52731fb343928812e5bab390353ecd82ac26d2ab18c6064be4625f6ac5b00aa5de
+  checksum: 10c0/3780f8d5db5545fbdb60f464b3ae2784258555cbf295983f0ad2f997a364063e8d8c4714674d91b0247475912dc62d7077690cda2f23148161c1c6e8f60327e2
   languageName: node
   linkType: hard
 
@@ -2902,9 +2895,9 @@ __metadata:
   linkType: hard
 
 "electron-to-chromium@npm:^1.5.486":
-  version: 1.5.502
-  resolution: "electron-to-chromium@npm:1.5.502"
-  checksum: 10c0/fbb4f4aa28eaf8b47379f37b15c827501afb4a898b5138d585b28665a9132c0060c0cefd2697f200a10bd6f732a0ae3dbd3ab79cab7b78d80579e72afcbc0eec
+  version: 1.5.503
+  resolution: "electron-to-chromium@npm:1.5.503"
+  checksum: 10c0/f943e954438f7be0f775ccc581fac95e9fded07161fd6674f8a690fb3fa19a6585be61e885f117f04b6e7ad27be6812f37ed2301fcf3c832c100396f4136bfee
   languageName: node
   linkType: hard
 
@@ -3496,9 +3489,9 @@ __metadata:
   linkType: hard
 
 "fast-json-patch@npm:^3.1.1":
-  version: 3.1.2
-  resolution: "fast-json-patch@npm:3.1.2"
-  checksum: 10c0/502afeb726d7e5993b725641691a1929acac4177cfcba32571801d8ac7f6a8062564e6a7153f8726261a3b4c7bc3ef951652a7ec54d6299224c65e661e100b77
+  version: 3.1.3
+  resolution: "fast-json-patch@npm:3.1.3"
+  checksum: 10c0/a9f339593c1e2e2adb85d822b50aa021a25482addf945ade488ce1e3807f39470b1ef322226870d3973be1e2f5b1aee68d15b37218404eb89ac76e2c5c10be2f
   languageName: node
   linkType: hard
 
@@ -3827,13 +3820,13 @@ __metadata:
   linkType: hard
 
 "glob@npm:^14.0.6":
-  version: 14.0.8
-  resolution: "glob@npm:14.0.8"
+  version: 14.0.9
+  resolution: "glob@npm:14.0.9"
   dependencies:
     minimatch: "npm:^11.0.8"
     minipass: "npm:^7.1.3"
     path-scurry: "npm:^3.0.0"
-  checksum: 10c0/c852e11935b3c1c28e2208633deeacebf1f1e3ee54edbd66c160ca706836e10804dfb1db2a524ec7ec3cad1cf08f2ad51a43bff774bf5bb72b3dd7cfc6da37a5
+  checksum: 10c0/61f17b5cdf8dc26d3e6a5d98a407bf97fcec862fb6c1fb06c3531b348a309431f6c9c1622ce499dee13ecf454e92a06507139f5e14ddad53caadd3ff7c0ed4ac
   languageName: node
   linkType: hard
 
@@ -5134,12 +5127,12 @@ __metadata:
   linkType: hard
 
 "minimatch@npm:^11.0.1, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9":
-  version: 11.0.11
-  resolution: "minimatch@npm:11.0.11"
+  version: 11.0.12
+  resolution: "minimatch@npm:11.0.12"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
     brace-expansion: "npm:^5.0.12"
-  checksum: 10c0/84efdfafe202130b5be9bdb7ab972e25309706a9a1a58f333c6bf316479e774e8243dd67a4c488330249ae19a0d42b73d42a264682e273926c26ded4e8ec55d5
+  checksum: 10c0/b223b4a53e35af58dff361c277abcdda8ad78333c30fb15944337322d8eb383075b90047bdbac42932212a79eec4fc4d214b2f639012e50741c8a5ae4b7a1a39
   languageName: node
   linkType: hard
 
@@ -6822,7 +6815,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yaml@npm:^2.2.2, yaml@npm:^2.9.0":
+"yaml@npm:^2.2.2, yaml@npm:^2.9.1":
   version: 2.9.1
   resolution: "yaml@npm:2.9.1"
   bin:
@@ -6861,8 +6854,8 @@ __metadata:
   linkType: hard
 
 "yargs@npm:^18.2.0":
-  version: 18.2.0
-  resolution: "yargs@npm:18.2.0"
+  version: 18.2.1
+  resolution: "yargs@npm:18.2.1"
   dependencies:
     cliui: "npm:^9.0.1"
     escalade: "npm:^3.1.1"
@@ -6870,7 +6863,7 @@ __metadata:
     string-width: "npm:^8.2.1"
     y18n: "npm:^5.0.5"
     yargs-parser: "npm:^22.0.0"
-  checksum: 10c0/7419338c3c00f9143ec6b6ab168335061c6f5342d161642aec23ff119e28cac1c417e0eca1d7dc82fd084f07207cc5d34c7d8315f605c0e3dbf12c350e405f3f
+  checksum: 10c0/40342cfcc42e6668d54a67be59f07f355d52ed7715e19ae4a94346510d9b301018a8661ceb8765974f525099c6143794ad1ca7c10c50fab32b05ce6568909b98
   languageName: node
   linkType: hard
 
