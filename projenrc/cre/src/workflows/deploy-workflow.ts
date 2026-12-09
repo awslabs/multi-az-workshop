@@ -282,7 +282,7 @@ function addReleaseWorkflow(github: GitHub, opts: DeployWorkflowOptions): void {
         if: go,
         uses: ACTIONS.createGithubAppToken,
         with: {
-          'app-id': '${{ secrets.PROJEN_APP_ID }}',
+          'client-id': '${{ secrets.PROJEN_APP_CLIENT_ID }}',
           'private-key': '${{ secrets.PROJEN_APP_PRIVATE_KEY }}',
           'permission-contents': 'write',
           'permission-workflows': 'write',

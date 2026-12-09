@@ -94,7 +94,7 @@ jobs:
         if: steps.release_check.outputs.release == 'true'
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
         with:
-          app-id: ${{ secrets.PROJEN_APP_ID }}
+          client-id: ${{ secrets.PROJEN_APP_CLIENT_ID }}
           private-key: ${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
