@@ -14,7 +14,7 @@
   "KUBE_PROXY": {
     "kind": "eks-addon",
     "addon": "kube-proxy",
-    "version": "v1.35.3-eksbuild.75",
+    "version": "v1.35.3-eksbuild.78",
     "update": "minor"
   },
   "COREDNS": {
@@ -38,29 +38,29 @@
   "EC2_AMI_ARM64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
-    "version": "al2023-ami-2023.12.20261209.0-kernel-6.18-arm64",
+    "version": "al2023-ami-2023.12.20261210.0-kernel-6.18-arm64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-0ef7a2e7dec5a2856",
-      "ap-southeast-2": "ami-095f3699867049dff",
-      "eu-west-1": "ami-0d6fb82987e76966d",
-      "us-east-1": "ami-0ee831f603311f50f",
-      "us-east-2": "ami-03f70ffa1f60a3d93",
-      "us-west-2": "ami-0a0c16fb799cead0b"
+      "ap-southeast-1": "ami-0dfc64c1341dde7a0",
+      "ap-southeast-2": "ami-02407be391212b6ad",
+      "eu-west-1": "ami-02e6af41987db699d",
+      "us-east-1": "ami-0adbb916563ca60d6",
+      "us-east-2": "ami-0645cd1535baf905b",
+      "us-west-2": "ami-0464c7911ff967b2c"
     }
   },
   "EC2_AMI_X86_64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64",
-    "version": "al2023-ami-2023.12.20261209.0-kernel-6.18-x86_64",
+    "version": "al2023-ami-2023.12.20261210.0-kernel-6.18-x86_64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-08ecf89e9ac769a9b",
-      "ap-southeast-2": "ami-052592480e545694f",
-      "eu-west-1": "ami-0a5ee39837392de20",
-      "us-east-1": "ami-0f9601fd6d013c5fe",
-      "us-east-2": "ami-029ec77ff6552bcaf",
-      "us-west-2": "ami-024353d98924e8cab"
+      "ap-southeast-1": "ami-02dba44e7188de558",
+      "ap-southeast-2": "ami-092b0dc0f000be5ef",
+      "eu-west-1": "ami-0070eb1ad4a48ec98",
+      "us-east-1": "ami-00be561c77abfcb70",
+      "us-east-2": "ami-0b9bd69e87a478f7d",
+      "us-west-2": "ami-0cb7a42a30025871f"
     }
   },
   "KUBECTL": {
