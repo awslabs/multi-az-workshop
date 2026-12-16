@@ -13,6 +13,12 @@ import { VpcIpV6, IVpcIpV6 } from '../../../src/cdk/lib/constructs/vpc-ipv6-cons
 import { FaultInjectionStack } from '../../../src/cdk/lib/nested-stacks/fault-injection-stack';
 import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
 
+/** The service principals a role's trust policy names, exactly (no substring matching). */
+function servicePrincipals(role: any): string[] {
+  const statements: any[] = role.Properties.AssumeRolePolicyDocument?.Statement ?? [];
+  return statements.flatMap((statement) => ([] as string[]).concat(statement.Principal?.Service ?? []));
+}
+
 describe('FaultInjectionStack', () => {
   let app: App;
   let parentStack: Stack;
@@ -436,8 +442,7 @@ describe('FaultInjectionStack', () => {
     });
 
     test('attaches AWS managed policies for FIS', () => {
-      const roles = findResourcesByType(sharedTemplate, 'AWS::IAM::Role').filter((r) =>
-        JSON.stringify(r.Properties.AssumeRolePolicyDocument).includes('fis.amazonaws.com'));
+      const roles = findResourcesByType(sharedTemplate, 'AWS::IAM::Role').filter((r) => servicePrincipals(r).includes('fis.amazonaws.com'));
       expect(roles.length).toBe(1);
       const managedPolicies = roles[0].Properties.ManagedPolicyArns;
       expect(managedPolicies).toBeDefined();
@@ -777,7 +782,7 @@ describe('FaultInjectionStack', () => {
     const document = () => sharedTemplate.toJSON().Resources[documentLogicalId];
 
     const ssmRoleId = () => Object.entries(sharedTemplate.findResources('AWS::IAM::Role')).find(([, r]: [string, any]) =>
-      JSON.stringify(r.Properties.AssumeRolePolicyDocument).includes('ssm.amazonaws.com'))?.[0];
+      servicePrincipals(r).includes('ssm.amazonaws.com'))?.[0];
 
     test('is the only document, with the logical ID the guide finds it by', () => {
       // The guide looks for multi-az-workshop-*-addLatency-*: the generated name keeps the logical ID.
