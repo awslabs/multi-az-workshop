@@ -232,8 +232,7 @@ describe('Boundary Conditions', () => {
 
         expect(vpc).toBeDefined();
         const template = Template.fromStack(stack);
-        const subnets = template.findResources('AWS::EC2::Subnet');
-        expect(Object.keys(subnets)).toHaveLength(0);
+        template.resourceCountIs('AWS::EC2::Subnet', 0);
       });
 
       test('handles single subnet configuration', () => {

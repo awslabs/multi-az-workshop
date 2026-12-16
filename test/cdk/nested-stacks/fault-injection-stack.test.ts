@@ -11,13 +11,8 @@ import * as rds from 'aws-cdk-lib/aws-rds';
 import { IPAddressType } from '../../../src/cdk/lib/constructs/ip-address-type';
 import { VpcIpV6, IVpcIpV6 } from '../../../src/cdk/lib/constructs/vpc-ipv6-construct';
 import { FaultInjectionStack } from '../../../src/cdk/lib/nested-stacks/fault-injection-stack';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, logicalIdOf, resourceOf } from '../../helpers/stack-helpers';
 
-/** The service principals a role's trust policy names, exactly (no substring matching). */
-function servicePrincipals(role: any): string[] {
-  const statements: any[] = role.Properties.AssumeRolePolicyDocument?.Statement ?? [];
-  return statements.flatMap((statement) => ([] as string[]).concat(statement.Principal?.Service ?? []));
-}
 
 describe('FaultInjectionStack', () => {
   let app: App;
@@ -105,28 +100,19 @@ describe('FaultInjectionStack', () => {
   });
 
   describe('FIS experiment template creation', () => {
+    // Each template, by the stack's own references, with what its description says it does.
+    const described = (experiments: any[]) => experiments.map((exp) => resourceOf(sharedTemplate, sharedFisStack, exp).Properties.Description);
+
     test('creates latency experiment templates for each AZ', () => {
-      const experiments = findResourcesByType(sharedTemplate, 'AWS::FIS::ExperimentTemplate');
-      const latencyExperiments = experiments.filter((exp) =>
-        exp.Properties.Description?.includes('latency'),
-      );
-      expect(latencyExperiments.length).toBe(3);
+      expect(described(sharedFisStack.latencyExperiments)).toEqual(Array(3).fill(expect.stringContaining('latency')));
     });
 
     test('creates packet loss experiment templates for each AZ', () => {
-      const experiments = findResourcesByType(sharedTemplate, 'AWS::FIS::ExperimentTemplate');
-      const packetLossExperiments = experiments.filter((exp) =>
-        exp.Properties.Description?.includes('packets'),
-      );
-      expect(packetLossExperiments.length).toBe(3);
+      expect(described(sharedFisStack.packetLossExperiments)).toEqual(Array(3).fill(expect.stringContaining('packets')));
     });
 
     test('creates CPU stress test experiment templates for each AZ', () => {
-      const experiments = findResourcesByType(sharedTemplate, 'AWS::FIS::ExperimentTemplate');
-      const cpuStressExperiments = experiments.filter((exp) =>
-        exp.Properties.Description?.includes('CPU stress'),
-      );
-      expect(cpuStressExperiments.length).toBe(3);
+      expect(described(sharedFisStack.cpuStressTestExperiments)).toEqual(Array(3).fill(expect.stringContaining('CPU stress')));
     });
 
     test('exposes latency experiments as public property', () => {
@@ -381,16 +367,14 @@ describe('FaultInjectionStack', () => {
     });
 
     test('filters targets by availability zone', () => {
-      const experiments = findResourcesByType(sharedTemplate, 'AWS::FIS::ExperimentTemplate');
+      const experiments = [...sharedFisStack.latencyExperiments, ...sharedFisStack.packetLossExperiments];
       expect(experiments.length).toBeGreaterThan(0);
-      const firstExperiment = experiments[0];
-      expect(firstExperiment.Properties.Targets.oneAZ.Filters).toBeDefined();
-      const azFilter = firstExperiment.Properties.Targets.oneAZ.Filters.find((f: any) =>
-        f.Path === 'Placement.AvailabilityZone',
-      );
-      expect(azFilter).toBeDefined();
-      expect(azFilter.Values).toBeDefined();
-      expect(azFilter.Values.length).toBe(1);
+      for (const experiment of experiments) {
+        const azFilter = resourceOf(sharedTemplate, sharedFisStack, experiment).Properties.Targets.oneAZ.Filters.find((f: any) =>
+          f.Path === 'Placement.AvailabilityZone',
+        );
+        expect(azFilter.Values).toHaveLength(1);
+      }
     });
 
     test('filters targets by auto scaling group', () => {
@@ -442,9 +426,9 @@ describe('FaultInjectionStack', () => {
     });
 
     test('attaches AWS managed policies for FIS', () => {
-      const roles = findResourcesByType(sharedTemplate, 'AWS::IAM::Role').filter((r) => servicePrincipals(r).includes('fis.amazonaws.com'));
-      expect(roles.length).toBe(1);
-      const managedPolicies = roles[0].Properties.ManagedPolicyArns;
+      const role = resourceOf(sharedTemplate, sharedFisStack, sharedFisStack.experimentRole);
+      expect(role.Properties.AssumeRolePolicyDocument.Statement[0].Principal.Service).toEqual(['fis.amazonaws.com']);
+      const managedPolicies = role.Properties.ManagedPolicyArns;
       expect(managedPolicies).toBeDefined();
       expect(Array.isArray(managedPolicies)).toBe(true);
       expect(managedPolicies.length).toBeGreaterThan(0);
@@ -491,9 +475,7 @@ describe('FaultInjectionStack', () => {
     });
 
     test('sets removal policy to DESTROY', () => {
-      const logGroups = findResourcesByType(sharedTemplate, 'AWS::Logs::LogGroup');
-      expect(logGroups.length).toBe(1);
-      expect(logGroups[0].DeletionPolicy).toBe('Delete');
+      expect(resourceOf(sharedTemplate, sharedFisStack, sharedFisStack.logGroup).DeletionPolicy).toBe('Delete');
     });
 
     test('exposes log group as public property', () => {
@@ -777,17 +759,12 @@ describe('FaultInjectionStack', () => {
   });
 
   describe('addLatency automation document', () => {
-    const documentLogicalId = 'addLatency';
-
-    const document = () => sharedTemplate.toJSON().Resources[documentLogicalId];
-
-    const ssmRoleId = () => Object.entries(sharedTemplate.findResources('AWS::IAM::Role')).find(([, r]: [string, any]) =>
-      servicePrincipals(r).includes('ssm.amazonaws.com'))?.[0];
+    const document = () => resourceOf(sharedTemplate, sharedFisStack, sharedFisStack.addLatencyDocument);
 
     test('is the only document, with the logical ID the guide finds it by', () => {
       // The guide looks for multi-az-workshop-*-addLatency-*: the generated name keeps the logical ID.
       sharedTemplate.resourceCountIs('AWS::SSM::Document', 1);
-      expect(document()?.Type).toBe('AWS::SSM::Document');
+      expect(sharedFisStack.getLogicalId(sharedFisStack.addLatencyDocument)).toBe('addLatency');
     });
 
     test('is a YAML Automation document, schema 0.3', () => {
@@ -817,15 +794,19 @@ describe('FaultInjectionStack', () => {
     });
 
     test('assumes a role that can start only the latency experiments', () => {
-      const roleId = ssmRoleId();
-      expect(roleId).toBeDefined();
-      const policies = findResourcesByType(sharedTemplate, 'AWS::IAM::Policy').filter((p) =>
-        JSON.stringify(p.Properties.Roles).includes(`"${roleId}"`));
-      const statements = policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
+      const role = sharedFisStack.addLatencyRole;
+      const roleId = logicalIdOf(sharedFisStack, role);
+      expect(document().Properties.Content.assumeRole).toEqual({ 'Fn::GetAtt': [roleId, 'Arn'] });
+      const roleResource = resourceOf(sharedTemplate, sharedFisStack, role);
+      expect(roleResource.Properties.AssumeRolePolicyDocument.Statement[0].Principal.Service).toBe('ssm.amazonaws.com');
+      expect(roleResource.Properties.ManagedPolicyArns).toBeUndefined();
+      // The role's only policy: its default policy.
+      const policy = resourceOf(sharedTemplate, sharedFisStack, role.node.findChild('DefaultPolicy'));
+      expect(policy.Properties.Roles).toEqual([{ Ref: roleId }]);
+      const statements = policy.Properties.PolicyDocument.Statement;
       expect(statements.map((st: any) => st.Action)).toEqual(['fis:StartExperiment']);
       // One ARN per latency template, plus experiment/*.
       expect(statements[0].Resource.length).toBe(sharedFisStack.latencyExperiments.length + 1);
-      expect(sharedTemplate.toJSON().Resources[roleId!].Properties.ManagedPolicyArns).toBeUndefined();
     });
   });
 });

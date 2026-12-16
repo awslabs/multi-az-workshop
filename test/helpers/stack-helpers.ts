@@ -8,6 +8,7 @@
 
 import * as cdk from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
+import { IConstruct } from 'constructs';
 
 /**
  * Synthesizes a stack and returns the CloudFormation template
@@ -201,3 +202,24 @@ export function countResourcesWithProperties(
   }).length;
 }
 
+
+/**
+ * The logical ID of the CloudFormation resource a construct synthesizes to (down its default
+ * children: an L2's resource, a manifest's custom resource).
+ */
+export function logicalIdOf(stack: cdk.Stack, construct: IConstruct): string {
+  let cfn: IConstruct | undefined = construct;
+  while (cfn && !(cfn instanceof cdk.CfnElement)) cfn = cfn.node.defaultChild;
+  if (!cfn) throw new Error(`${construct.node.path} has no CloudFormation resource`);
+  return stack.getLogicalId(cfn as cdk.CfnElement);
+}
+
+/**
+ * The template resource a construct synthesizes to: a test takes the construct from the stack's
+ * or construct's own properties, never by searching the template.
+ */
+export function resourceOf(template: Template, stack: cdk.Stack, construct: IConstruct): any {
+  const resource = template.toJSON().Resources?.[logicalIdOf(stack, construct)];
+  if (!resource) throw new Error(`${construct.node.path} isn't in this template`);
+  return resource;
+}

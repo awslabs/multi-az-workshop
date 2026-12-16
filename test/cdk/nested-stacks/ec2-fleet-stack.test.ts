@@ -9,7 +9,7 @@ import * as rds from 'aws-cdk-lib/aws-rds';
 import { IPAddressType } from '../../../src/cdk/lib/constructs/ip-address-type';
 import { VpcIpV6, IVpcIpV6 } from '../../../src/cdk/lib/constructs/vpc-ipv6-construct';
 import { EC2FleetStack } from '../../../src/cdk/lib/nested-stacks/ec2-fleet-stack';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, resourceOf } from '../../helpers/stack-helpers';
 
 describe('EC2FleetStack', () => {
   let app: App;
@@ -135,9 +135,8 @@ describe('EC2FleetStack', () => {
       });
 
       const template = Template.fromStack(fleetStack);
-      const launchTemplates = findResourcesByType(template, 'AWS::EC2::LaunchTemplate');
-      expect(launchTemplates.length).toBe(1);
-      expect(launchTemplates[0].Properties.LaunchTemplateData.ImageId).toBeDefined();
+      const launchTemplate = resourceOf(template, fleetStack, fleetStack.launchTemplate);
+      expect(launchTemplate.Properties.LaunchTemplateData.ImageId).toBeDefined();
     });
 
     test('configures launch template with EBS encryption', () => {
@@ -351,16 +350,11 @@ describe('EC2FleetStack', () => {
       });
 
       const template = Template.fromStack(fleetStack);
-      const roles = findResourcesByType(template, 'AWS::IAM::Role');
-      expect(roles.length).toBe(1);
-      expect(roles[0].Properties.ManagedPolicyArns).toBeDefined();
-      const managedPolicyArns = roles[0].Properties.ManagedPolicyArns;
-      expect(managedPolicyArns).toBeDefined();
-      expect(Array.isArray(managedPolicyArns)).toBe(true);
-      const hasCWPolicy = managedPolicyArns.some((arn: any) =>
-        JSON.stringify(arn).includes('CloudWatchAgentAdminPolicy'),
-      );
-      expect(hasCWPolicy).toBe(true);
+      const role = resourceOf(template, fleetStack, fleetStack.instanceRole);
+      const managedPolicyArns: any[] = role.Properties.ManagedPolicyArns;
+      expect(managedPolicyArns).toContainEqual({
+        'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::aws:policy/CloudWatchAgentAdminPolicy']],
+      });
     });
 
     test('creates managed policies for EC2 operations', () => {
@@ -376,8 +370,13 @@ describe('EC2FleetStack', () => {
       });
 
       const template = Template.fromStack(fleetStack);
-      const managedPolicies = findResourcesByType(template, 'AWS::IAM::ManagedPolicy');
-      expect(managedPolicies.length).toBeGreaterThan(0);
+      // The instance role carries the stack's own managed policies (a Ref each), beside the AWS ones
+      const role = resourceOf(template, fleetStack, fleetStack.instanceRole);
+      const ownPolicies = (role.Properties.ManagedPolicyArns as any[]).filter((arn) => arn.Ref);
+      expect(ownPolicies.length).toBeGreaterThan(0);
+      for (const { Ref } of ownPolicies) {
+        expect(template.toJSON().Resources[Ref].Type).toBe('AWS::IAM::ManagedPolicy');
+      }
     });
 
     test('grants access to database secret', () => {
@@ -420,8 +419,7 @@ describe('EC2FleetStack', () => {
       });
 
       const template = Template.fromStack(fleetStack);
-      const launchTemplates = findResourcesByType(template, 'AWS::EC2::LaunchTemplate');
-      expect(launchTemplates[0].Properties.LaunchTemplateData.UserData).toBeDefined();
+      expect(resourceOf(template, fleetStack, fleetStack.launchTemplate).Properties.LaunchTemplateData.UserData).toBeDefined();
     });
 
     test('swap is on before cfn-init runs (a t4g.micro OOM-killed its dnf makecache)', () => {
@@ -436,7 +434,7 @@ describe('EC2FleetStack', () => {
         assetsBucketPrefix: 'test-prefix/',
       });
       const template = Template.fromStack(fleetStack);
-      const userData = JSON.stringify(findResourcesByType(template, 'AWS::EC2::LaunchTemplate')[0].Properties.LaunchTemplateData.UserData);
+      const userData = JSON.stringify(resourceOf(template, fleetStack, fleetStack.launchTemplate).Properties.LaunchTemplateData.UserData);
       expect(userData).toContain('swapon /swapfile');
       expect(userData.indexOf('swapon /swapfile')).toBeLessThan(userData.indexOf('cfn-init'));
     });
@@ -513,9 +511,7 @@ describe('EC2FleetStack', () => {
       });
 
       const template = Template.fromStack(fleetStack);
-      const targetGroups = findResourcesByType(template, 'AWS::ElasticLoadBalancingV2::TargetGroup');
-      expect(targetGroups.length).toBe(1);
-      const attributes = targetGroups[0].Properties.TargetGroupAttributes;
+      const attributes = resourceOf(template, fleetStack, fleetStack.targetGroup).Properties.TargetGroupAttributes;
       expect(attributes).toBeDefined();
       expect(Array.isArray(attributes)).toBe(true);
       const crossZoneAttr = attributes.find((attr: any) =>
@@ -572,9 +568,7 @@ describe('EC2FleetStack', () => {
       });
 
       const template = Template.fromStack(fleetStack);
-      const securityGroups = findResourcesByType(template, 'AWS::EC2::SecurityGroup');
-      expect(securityGroups.length).toBe(1);
-      const ingressRules = securityGroups[0].Properties.SecurityGroupIngress;
+      const ingressRules = resourceOf(template, fleetStack, fleetStack.securityGroup).Properties.SecurityGroupIngress;
       expect(ingressRules).toBeDefined();
       expect(Array.isArray(ingressRules)).toBe(true);
       const portRule = ingressRules.find((rule: any) =>
@@ -596,8 +590,7 @@ describe('EC2FleetStack', () => {
       });
 
       const template = Template.fromStack(fleetStack);
-      const securityGroups = findResourcesByType(template, 'AWS::EC2::SecurityGroup');
-      expect(securityGroups[0].Properties.VpcId).toBeDefined();
+      expect(resourceOf(template, fleetStack, fleetStack.securityGroup).Properties.VpcId).toBeDefined();
     });
   });
 

@@ -16,6 +16,15 @@ export class SelfManagedHttpEndpointS3Stack extends cdk.NestedStack {
   public readonly bucket: s3.Bucket;
   public readonly resourcePath = '/';
 
+  /** The role the automation document runs as */
+  public readonly runbookRole: iam.Role;
+
+  /** The bucket access the automation document's role has */
+  public readonly runbookPolicy: iam.ManagedPolicy;
+
+  /** The automation document that marks an AZ unhealthy (writes its object) or healthy (deletes it) */
+  public readonly automationDocument: ssm.CfnDocument;
+
   constructor(scope: Construct, id: string, props: SelfManagedHttpEndpointS3StackProps) {
     super(scope, id, props);
 
@@ -46,7 +55,7 @@ export class SelfManagedHttpEndpointS3Stack extends cdk.NestedStack {
 
     this.bucketUrl = 'https://' + this.bucket.bucketRegionalDomainName + '/';
 
-    const runbookManagedPolicy = new iam.ManagedPolicy(this, 'runbookManagedPolicy', {
+    const runbookManagedPolicy = this.runbookPolicy = new iam.ManagedPolicy(this, 'runbookManagedPolicy', {
       path: '/az-evacuation/',
       statements: [
         new iam.PolicyStatement({
@@ -61,13 +70,13 @@ export class SelfManagedHttpEndpointS3Stack extends cdk.NestedStack {
       ],
     });
 
-    const runbookRole = new iam.Role(this, 'runbookRole', {
+    const runbookRole = this.runbookRole = new iam.Role(this, 'runbookRole', {
       assumedBy: new iam.ServicePrincipal('ssm.amazonaws.com'),
       path: '/az-evacuation/',
       managedPolicies: [runbookManagedPolicy],
     });
 
-    new ssm.CfnDocument(this, 'doc', {
+    this.automationDocument = new ssm.CfnDocument(this, 'doc', {
       documentType: 'Automation',
       documentFormat: 'JSON',
       content: {

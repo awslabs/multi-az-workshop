@@ -56,13 +56,31 @@ export class MultiAZWorkshopStack extends CreStack {
   private readonly ec2Arch: ec2.InstanceArchitecture = ec2.InstanceArchitecture.ARM_64;
 
   // Nested stacks and resources
-  private networkStack: IpV6NetworkStack;
-  private databaseStack: DatabaseStack;
-  private ec2Stack: EC2FleetStack;
-  private eksStack: EKSStack;
-  private codeDeployStack: CodeDeployApplicationStack;
-  private faultInjectionStack: FaultInjectionStack;
+  /** The VPC, its subnets and endpoints */
+  public readonly networkStack: IpV6NetworkStack;
+  /** The Aurora PostgreSQL cluster */
+  public readonly databaseStack: DatabaseStack;
+  /** The EC2 fleet (Auto Scaling group, launch template, target group) */
+  public readonly ec2Stack: EC2FleetStack;
+  /** The EKS cluster and the app on it */
+  public readonly eksStack: EKSStack;
+  /** The fleet's CodeDeploy application and deployment groups */
+  public readonly codeDeployStack: CodeDeployApplicationStack;
+  /** The FIS experiment templates and the addLatency document */
+  public readonly faultInjectionStack: FaultInjectionStack;
+  /** The zonal DNS records (every evacuation method but zonal shift) */
+  public readonly zonalDnsStack?: Route53ZonalDnsStack;
+  /** What the evacuation method flips (ARC, API Gateway or S3; none for zonal shift) */
+  public readonly evacuationStack?: ApplicationRecoveryControllerStack | SelfManagedHttpEndpointApigStack | SelfManagedHttpEndpointS3Stack;
+  /** The Route 53 health checks that read the evacuation stack (none for zonal shift) */
+  public readonly healthChecksStack?: Route53HealthChecksStack;
   private loadBalancer: EnhancedApplicationLoadBalancer;
+
+  /**
+   * The load balancer's security group: port 80 from the VPC (the canaries), IPv4 and, when the
+   * VPC has IPv6, IPv6
+   */
+  public readonly loadBalancerSecurityGroup: ec2.SecurityGroup;
 
   constructor(scope: Construct, id: string, props: MultiAZWorkshopStackProps) {
     super(scope, id, props);
@@ -137,7 +155,7 @@ export class MultiAZWorkshopStack extends CreStack {
     });
 
     // Create security group for ALB
-    const albSecurityGroup = new ec2.SecurityGroup(this, 'alb-security-group', {
+    const albSecurityGroup = this.loadBalancerSecurityGroup = new ec2.SecurityGroup(this, 'alb-security-group', {
       vpc: this.networkStack.vpc,
       allowAllOutbound: true,
       allowAllIpv6Outbound: this.networkStack.vpc.ipV6Enabled ? true : false,
@@ -208,7 +226,7 @@ export class MultiAZWorkshopStack extends CreStack {
 
     // Create Route53 Zonal DNS Stack (conditional)
     if (this.evacuationMethod !== EvacuationMethod.ZonalShift) {
-      new Route53ZonalDnsStack(this, 'route-53-', {
+      this.zonalDnsStack = new Route53ZonalDnsStack(this, 'route-53-', {
         loadBalancer: this.loadBalancer,
         vpc: this.networkStack.vpc,
         domain: this.domain,
@@ -219,12 +237,12 @@ export class MultiAZWorkshopStack extends CreStack {
     // Create resources/stack for AZ evacuation based on evacuation method
     switch (this.evacuationMethod) {
       case EvacuationMethod.SelfManagedHttpEndpoint_APIG: {
-        const apigStack = new SelfManagedHttpEndpointApigStack(this, 'apig-', {
+        const apigStack = this.evacuationStack = new SelfManagedHttpEndpointApigStack(this, 'apig-', {
           availabilityZoneIds,
           failOpen: true,
         });
 
-        new Route53HealthChecksStack(this, 'health-checks-', {
+        this.healthChecksStack = new Route53HealthChecksStack(this, 'health-checks-', {
           domainName: cdk.Fn.join('.', [
             apigStack.api.restApiId,
             'execute-api',
@@ -240,11 +258,11 @@ export class MultiAZWorkshopStack extends CreStack {
         break;
       }
       case EvacuationMethod.ARC: {
-        const arcStack = new ApplicationRecoveryControllerStack(this, 'ARC', {
+        const arcStack = this.evacuationStack = new ApplicationRecoveryControllerStack(this, 'ARC', {
           availabilityZoneIds,
         });
 
-        new Route53HealthChecksStack(this, 'health-checks-', {
+        this.healthChecksStack = new Route53HealthChecksStack(this, 'health-checks-', {
           evacuationMethod: this.evacuationMethod,
           domainName: '',
           resourcePath: '',
@@ -253,11 +271,11 @@ export class MultiAZWorkshopStack extends CreStack {
         break;
       }
       case EvacuationMethod.SelfManagedHttpEndpoint_S3: {
-        const s3Stack = new SelfManagedHttpEndpointS3Stack(this, 's3-', {
+        const s3Stack = this.evacuationStack = new SelfManagedHttpEndpointS3Stack(this, 's3-', {
           availabilityZoneIds,
         });
 
-        new Route53HealthChecksStack(this, 'health-checks-', {
+        this.healthChecksStack = new Route53HealthChecksStack(this, 'health-checks-', {
           domainName: s3Stack.bucket.bucketRegionalDomainName,
           resourcePath: s3Stack.resourcePath,
           evacuationMethod: this.evacuationMethod,

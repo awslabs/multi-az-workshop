@@ -44,11 +44,19 @@ export class LoadBalancerZonalDnsRecords extends Construct {
   public readonly regionalDnsName: string;
   public readonly zoneNameToZoneIdDnsNames: Record<string, string>;
 
+  /** Each AZ's own record (`<az-id>.<zone>`), by AZ name */
+  public readonly zonalRecords: Readonly<Record<string, route53.CfnRecordSet>>;
+
+  /** Each AZ's weighted share of the regional name (`<prefix>.<zone>`), by AZ name */
+  public readonly weightedRecords: Readonly<Record<string, route53.CfnRecordSet>>;
+
   constructor(scope: cdk.Stack, id: string, props: LoadBalancerZonalDnsRecordsProps) {
     super(scope, id);
 
     this.zoneNameToZoneIdDnsNames = {};
     this.zonalDnsNames = [];
+    const zonalRecords: Record<string, route53.CfnRecordSet> = {};
+    const weightedRecords: Record<string, route53.CfnRecordSet> = {};
 
     this.regionalDnsName = cdk.Fn.join('', [props.topLevelDomainPrefix, '.', props.hostedZone.zoneName, '.']);
 
@@ -70,8 +78,9 @@ export class LoadBalancerZonalDnsRecords extends Construct {
 
       this.zonalDnsNames.push(recordSet.name);
       this.zoneNameToZoneIdDnsNames[zoneName] = recordSet.name;
+      zonalRecords[zoneName] = recordSet;
 
-      new route53.CfnRecordSet(this, `WeightedRecord${i}`, {
+      weightedRecords[zoneName] = new route53.CfnRecordSet(this, `WeightedRecord${i}`, {
         aliasTarget: {
           dnsName: cdk.Fn.join('.', [zoneName, props.loadBalancer.loadBalancerDnsName]),
           evaluateTargetHealth: true,
@@ -84,5 +93,7 @@ export class LoadBalancerZonalDnsRecords extends Construct {
         setIdentifier: zoneId,
       });
     }
+    this.zonalRecords = zonalRecords;
+    this.weightedRecords = weightedRecords;
   }
 }

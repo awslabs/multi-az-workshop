@@ -6,10 +6,19 @@ import { App, Stack } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import { OperationLogQueries } from '../../../src/cdk/lib/constructs/operation-log-queries';
 import { LogQueryStack } from '../../../src/cdk/lib/nested-stacks/log-query-stack';
 import { createService } from '../../../src/cdk/lib/utils/service-factory';
 import { createMockVpc, createMockLoadBalancer, createMockLogGroup } from '../../helpers/mock-factories';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, getResourceCount, resourceOf } from '../../helpers/stack-helpers';
+
+/** Every query definition of a set of operations' queries: the regional ones and each AZ's */
+function queriesOf(byOperation: Readonly<Record<string, OperationLogQueries>>): logs.QueryDefinition[] {
+  return Object.values(byOperation)
+    .flatMap((queries) => [queries.regional, ...Object.values(queries.perAvailabilityZone)])
+    .flatMap((set) => [set.requests, set.highLatencyRequests, set.faults]);
+}
 
 describe('LogQueryStack', () => {
   let app: App;
@@ -72,8 +81,7 @@ describe('LogQueryStack', () => {
       // Plus per-AZ: requests, high latency, faults (3 queries * 3 AZs = 9)
       // Total per operation: 3 regional + 9 per-AZ = 12 queries
       // Total for 4 operations: 48 queries
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-      expect(queryDefinitions.length).toBeGreaterThan(0);
+      expect(getResourceCount(template, 'AWS::Logs::QueryDefinition')).toBeGreaterThan(0);
     });
 
     test('creates query definitions for canary logs when provided', () => {
@@ -86,8 +94,7 @@ describe('LogQueryStack', () => {
       const template = Template.fromStack(logQueryStack);
 
       // Should create queries for both server and canary logs
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-      expect(queryDefinitions.length).toBeGreaterThan(0);
+      expect(getResourceCount(template, 'AWS::Logs::QueryDefinition')).toBeGreaterThan(0);
     });
 
     test('does not create canary queries when canary log group is not provided', () => {
@@ -97,13 +104,11 @@ describe('LogQueryStack', () => {
         availabilityZoneIds,
       });
       const template = Template.fromStack(logQueryStack);
+      const text = (q: logs.QueryDefinition): string => resourceOf(template, logQueryStack, q).Properties.QueryString;
 
-      // Verify no canary-specific queries exist
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-      const canaryQueries = queryDefinitions.filter((q: any) =>
-        q.Properties?.QueryDefinitionName?.['Fn::Sub']?.[0]?.includes('-canary'),
-      );
-      expect(canaryQueries.length).toBe(0);
+      expect(logQueryStack.canaryQueries).toEqual({});
+      expect(Object.keys(logQueryStack.serverQueries)).toEqual(['Signin', 'Pay', 'Ride', 'Home']);
+      expect(text(logQueryStack.serverQueries.Ride.regional.requests)).toBeDefined();
     });
   });
 
@@ -119,8 +124,7 @@ describe('LogQueryStack', () => {
       // Service has 4 operations: Signin, Pay, Ride, Home
       // Each operation gets 3 regional queries + 9 per-AZ queries = 12 queries per operation
       // Total: 4 operations * 12 queries = 48 queries
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-      expect(queryDefinitions.length).toBe(48);
+      expect(getResourceCount(template, 'AWS::Logs::QueryDefinition')).toBe(48);
     });
 
     test('creates multiple query types per operation', () => {
@@ -130,15 +134,12 @@ describe('LogQueryStack', () => {
         availabilityZoneIds,
       });
       const template = Template.fromStack(logQueryStack);
+      const text = (q: logs.QueryDefinition): string => resourceOf(template, logQueryStack, q).Properties.QueryString;
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-
-      // Verify queries contain operation filters
-      const queriesWithOperationFilter = queryDefinitions.filter((q: any) => {
-        const queryString = q.Properties?.QueryString;
-        return queryString && queryString.includes('Operation =');
-      });
-      expect(queriesWithOperationFilter.length).toBeGreaterThan(0);
+      for (const [operation, queries] of Object.entries(logQueryStack.serverQueries)) {
+        const { requests, highLatencyRequests, faults } = queries.regional;
+        for (const q of [requests, highLatencyRequests, faults]) expect(text(q)).toContain(`Operation = "${operation}"`);
+      }
     });
 
     test('creates queries with different filter types', () => {
@@ -148,22 +149,12 @@ describe('LogQueryStack', () => {
         availabilityZoneIds,
       });
       const template = Template.fromStack(logQueryStack);
+      const text = (q: logs.QueryDefinition): string => resourceOf(template, logQueryStack, q).Properties.QueryString;
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-
-      // Check for high latency queries
-      const highLatencyQueries = queryDefinitions.filter((q: any) => {
-        const queryString = q.Properties?.QueryString;
-        return queryString && queryString.includes('SuccessLatency >');
-      });
-      expect(highLatencyQueries.length).toBeGreaterThan(0);
-
-      // Check for fault queries
-      const faultQueries = queryDefinitions.filter((q: any) => {
-        const queryString = q.Properties?.QueryString;
-        return queryString && queryString.includes('Fault = 1 or Failure = 1');
-      });
-      expect(faultQueries.length).toBeGreaterThan(0);
+      const { requests, highLatencyRequests, faults } = logQueryStack.serverQueries.Pay.regional;
+      expect(text(requests)).not.toContain('SuccessLatency >');
+      expect(text(highLatencyRequests)).toContain('SuccessLatency >');
+      expect(text(faults)).toContain('Fault = 1 or Failure = 1');
     });
 
     test('creates per-AZ queries with AZ-ID filters', () => {
@@ -173,17 +164,14 @@ describe('LogQueryStack', () => {
         availabilityZoneIds,
       });
       const template = Template.fromStack(logQueryStack);
+      const text = (q: logs.QueryDefinition): string => resourceOf(template, logQueryStack, q).Properties.QueryString;
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-
-      // Check that queries with AZ-ID filters exist
-      const azQueries = queryDefinitions.filter((q: any) => {
-        const queryString = q.Properties?.QueryString;
-        return queryString && queryString.includes('`AZ-ID` =');
-      });
-
-      // Should have 3 query types * 3 AZs * 4 operations = 36 AZ-specific queries
-      expect(azQueries.length).toBe(36);
+      for (const queries of Object.values(logQueryStack.serverQueries)) {
+        expect(Object.keys(queries.perAvailabilityZone)).toEqual(availabilityZoneIds);
+        for (const [azId, set] of Object.entries(queries.perAvailabilityZone)) {
+          for (const q of [set.requests, set.highLatencyRequests, set.faults]) expect(text(q)).toContain(`\`AZ-ID\` = "${azId}"`);
+        }
+      }
     });
   });
 
@@ -196,13 +184,10 @@ describe('LogQueryStack', () => {
       });
       const template = Template.fromStack(logQueryStack);
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-      expect(queryDefinitions.length).toBeGreaterThan(0);
-
-      // Verify queries reference log groups
-      for (const query of queryDefinitions) {
-        expect(query.Properties.LogGroupNames).toBeDefined();
-        expect(Array.isArray(query.Properties.LogGroupNames)).toBe(true);
+      const queries = queriesOf(logQueryStack.serverQueries);
+      expect(queries).toHaveLength(48);
+      for (const query of queries) {
+        expect(resourceOf(template, logQueryStack, query).Properties.LogGroupNames).toHaveLength(1);
       }
     });
 
@@ -215,14 +200,17 @@ describe('LogQueryStack', () => {
       });
       const template = Template.fromStack(logQueryStack);
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-
       // With canary log group, should have double the queries (48 server + 48 canary = 96)
-      expect(queryDefinitions.length).toBe(96);
+      expect(getResourceCount(template, 'AWS::Logs::QueryDefinition')).toBe(96);
 
-      // Verify all queries reference log groups
-      for (const query of queryDefinitions) {
-        expect(query.Properties.LogGroupNames).toBeDefined();
+      // The server and the canary queries read different log groups
+      const serverGroups = resourceOf(template, logQueryStack, queriesOf(logQueryStack.serverQueries)[0]).Properties.LogGroupNames;
+      const canaryQueries = queriesOf(logQueryStack.canaryQueries);
+      expect(canaryQueries).toHaveLength(48);
+      for (const query of canaryQueries) {
+        const groups = resourceOf(template, logQueryStack, query).Properties.LogGroupNames;
+        expect(groups).toHaveLength(1);
+        expect(groups).not.toEqual(serverGroups);
       }
     });
   });
@@ -259,14 +247,11 @@ describe('LogQueryStack', () => {
       });
       const template = Template.fromStack(logQueryStack);
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-      expect(queryDefinitions.length).toBeGreaterThan(0);
-
       // Verify each query has required properties
-      for (const query of queryDefinitions) {
-        expect(query.Properties).toBeDefined();
-        expect(query.Properties.QueryString).toBeDefined();
-        expect(query.Properties.LogGroupNames).toBeDefined();
+      for (const query of queriesOf(logQueryStack.serverQueries)) {
+        const properties = resourceOf(template, logQueryStack, query).Properties;
+        expect(properties.QueryString).toBeDefined();
+        expect(properties.LogGroupNames).toBeDefined();
       }
     });
 
@@ -277,17 +262,12 @@ describe('LogQueryStack', () => {
         availabilityZoneIds,
       });
       const template = Template.fromStack(logQueryStack);
+      const text = (q: logs.QueryDefinition): string => resourceOf(template, logQueryStack, q).Properties.QueryString;
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-
-      // Check that queries filter by operation name
-      const operations = ['Signin', 'Pay', 'Ride', 'Home'];
-      for (const operation of operations) {
-        const operationQueries = queryDefinitions.filter((q: any) => {
-          const queryString = q.Properties?.QueryString;
-          return queryString && queryString.includes(`Operation = "${operation}"`);
-        });
-        expect(operationQueries.length).toBeGreaterThan(0);
+      for (const [operation, queries] of Object.entries(logQueryStack.serverQueries)) {
+        const all = queriesOf({ [operation]: queries });
+        expect(all).toHaveLength(3 + 3 * availabilityZoneIds.length);
+        for (const q of all) expect(text(q)).toContain(`Operation = "${operation}"`);
       }
     });
 
@@ -298,20 +278,12 @@ describe('LogQueryStack', () => {
         availabilityZoneIds,
       });
       const template = Template.fromStack(logQueryStack);
+      const text = (q: logs.QueryDefinition): string => resourceOf(template, logQueryStack, q).Properties.QueryString;
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-      const highLatencyQueries = queryDefinitions.filter((q: any) => {
-        const queryString = q.Properties?.QueryString;
-        return queryString && queryString.includes('SuccessLatency >');
-      });
-
-      // Should have 1 regional + 3 AZ queries per operation * 4 operations = 16 high latency queries
-      expect(highLatencyQueries.length).toBe(16);
-
-      // Verify high latency queries include threshold filter
-      for (const query of highLatencyQueries) {
-        const queryString = query.Properties.QueryString;
-        expect(queryString).toContain('SuccessLatency >');
+      for (const queries of Object.values(logQueryStack.serverQueries)) {
+        for (const set of [queries.regional, ...Object.values(queries.perAvailabilityZone)]) {
+          expect(text(set.highLatencyRequests)).toContain('SuccessLatency >');
+        }
       }
     });
 
@@ -322,20 +294,12 @@ describe('LogQueryStack', () => {
         availabilityZoneIds,
       });
       const template = Template.fromStack(logQueryStack);
+      const text = (q: logs.QueryDefinition): string => resourceOf(template, logQueryStack, q).Properties.QueryString;
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-      const faultQueries = queryDefinitions.filter((q: any) => {
-        const queryString = q.Properties?.QueryString;
-        return queryString && queryString.includes('Fault = 1 or Failure = 1');
-      });
-
-      // Should have 1 regional + 3 AZ queries per operation * 4 operations = 16 fault queries
-      expect(faultQueries.length).toBe(16);
-
-      // Verify fault queries include fault filter
-      for (const query of faultQueries) {
-        const queryString = query.Properties.QueryString;
-        expect(queryString).toContain('Fault = 1 or Failure = 1');
+      for (const queries of Object.values(logQueryStack.serverQueries)) {
+        for (const set of [queries.regional, ...Object.values(queries.perAvailabilityZone)]) {
+          expect(text(set.faults)).toContain('Fault = 1 or Failure = 1');
+        }
       }
     });
 
@@ -346,23 +310,12 @@ describe('LogQueryStack', () => {
         availabilityZoneIds,
       });
       const template = Template.fromStack(logQueryStack);
+      const text = (q: logs.QueryDefinition): string => resourceOf(template, logQueryStack, q).Properties.QueryString;
 
-      const queryDefinitions = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-
-      // Check queries for each AZ
       for (const azId of availabilityZoneIds) {
-        const azQueries = queryDefinitions.filter((q: any) => {
-          const queryString = q.Properties?.QueryString;
-          return queryString && queryString.includes(`\`AZ-ID\` = "${azId}"`);
-        });
-
-        // Each AZ should have 3 query types * 4 operations = 12 queries
-        expect(azQueries.length).toBe(12);
-
-        // Verify AZ queries include AZ-ID filter
-        for (const query of azQueries) {
-          const queryString = query.Properties.QueryString;
-          expect(queryString).toContain(`\`AZ-ID\` = "${azId}"`);
+        for (const queries of Object.values(logQueryStack.serverQueries)) {
+          const set = queries.perAvailabilityZone[azId];
+          for (const q of [set.requests, set.highLatencyRequests, set.faults]) expect(text(q)).toContain(`\`AZ-ID\` = "${azId}"`);
         }
       }
     });

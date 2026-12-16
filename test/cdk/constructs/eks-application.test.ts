@@ -17,7 +17,7 @@ import {
   ecrImportArtifacts,
 } from '../../helpers/assertion-helpers';
 import { createMockVpc } from '../../helpers/mock-factories';
-import { synthesizeStack } from '../../helpers/stack-helpers';
+import { resourceOf, synthesizeStack } from '../../helpers/stack-helpers';
 import { createTestApp, createTestStack } from '../../helpers/test-fixtures';
 
 describe('EKSApplication', () => {
@@ -102,7 +102,7 @@ describe('EKSApplication', () => {
       });
     });
     test('tags both images with their content hash, never latest (a tag already in ECR is never pushed again)', () => {
-      const { artifacts } = ecrImportArtifacts(sharedTemplate);
+      const { artifacts } = ecrImportArtifacts(sharedTemplate, stack, ecrImport);
       expect(artifacts).toHaveLength(2);
       for (const a of artifacts) expect(a.tag).toMatch(/^[0-9a-f]{64}$/);
     });
@@ -289,13 +289,9 @@ describe('EKSApplication', () => {
     });
 
     test('configures EMF and an OpenTelemetry OTLP receiver in agent config, no X-Ray daemon', () => {
-      const templateJson = sharedTemplate.toJSON();
-      const resources = Object.values(templateJson.Resources || {});
-      const manifests = resources
-        .filter((resource: any) => resource.Type === 'Custom::AWSCDK-EKS-KubernetesResource')
-        .map((resource: any) => JSON.stringify(resource.Properties?.Manifest || ''));
-      const agentConfig = manifests.find((m) => m.includes('cwagentconfig.json'));
-      expect(agentConfig).toBeDefined();
+      const configMap = resourceOf(sharedTemplate, stack, application.agentConfigMap);
+      const agentConfig = JSON.stringify(configMap.Properties.Manifest);
+      expect(agentConfig).toContain('cwagentconfig.json');
       expect(agentConfig).toContain('emf');
       expect(agentConfig).toContain('opentelemetry');
       expect(agentConfig).toContain('0.0.0.0:4318');

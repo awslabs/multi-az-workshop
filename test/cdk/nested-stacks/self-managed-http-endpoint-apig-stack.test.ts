@@ -4,7 +4,7 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { SelfManagedHttpEndpointApigStack } from '../../../src/cdk/lib/nested-stacks/self-managed-http-endpoint-apig-stack';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, logicalIdOf, resourceOf } from '../../helpers/stack-helpers';
 
 describe('SelfManagedHttpEndpointApigStack', () => {
   let app: App;
@@ -99,9 +99,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const tables = findResourcesByType(template, 'AWS::DynamoDB::Table');
-      expect(tables.length).toBe(1);
-      expect(tables[0].DeletionPolicy).toBe('Delete');
+      expect(resourceOf(template, apigStack, apigStack.table).DeletionPolicy).toBe('Delete');
     });
   });
 
@@ -134,10 +132,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const restApis = findResourcesByType(template, 'AWS::ApiGateway::RestApi');
-      expect(restApis.length).toBe(1);
-      expect(restApis[0].Properties.Description).toBeDefined();
-      expect(restApis[0].Properties.Description).toContain('AZ ID');
+      expect(resourceOf(template, apigStack, apigStack.api).Properties.Description).toContain('AZ ID');
     });
 
     test('exposes API as public property', () => {
@@ -185,10 +180,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const stages = findResourcesByType(template, 'AWS::ApiGateway::Stage');
-      expect(stages.length).toBe(1);
-      expect(stages[0].Properties.Variables).toBeDefined();
-      expect(stages[0].Properties.Variables.failOpen).toBe('true');
+      const stage = resourceOf(template, apigStack, apigStack.api.deploymentStage);
+      expect(stage.Properties.Variables.failOpen).toBe('true');
     });
 
     test('uses failOpen=true by default', () => {
@@ -197,8 +190,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const stages = findResourcesByType(template, 'AWS::ApiGateway::Stage');
-      expect(stages[0].Properties.Variables.failOpen).toBe('true');
+      const stage = resourceOf(template, apigStack, apigStack.api.deploymentStage);
+      expect(stage.Properties.Variables.failOpen).toBe('true');
     });
 
     test('uses failOpen=false when specified', () => {
@@ -208,8 +201,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const stages = findResourcesByType(template, 'AWS::ApiGateway::Stage');
-      expect(stages[0].Properties.Variables.failOpen).toBe('false');
+      const stage = resourceOf(template, apigStack, apigStack.api.deploymentStage);
+      expect(stage.Properties.Variables.failOpen).toBe('false');
     });
 
     test('creates /status resource', () => {
@@ -218,9 +211,9 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const resources = findResourcesByType(template, 'AWS::ApiGateway::Resource');
-      const statusResource = resources.find((r) => r.Properties.PathPart === 'status');
-      expect(statusResource).toBeDefined();
+      const status = resourceOf(template, apigStack, apigStack.statusResource);
+      expect(status.Properties.PathPart).toBe('status');
+      expect(status.Properties.ParentId).toEqual({ 'Fn::GetAtt': [logicalIdOf(apigStack, apigStack.api), 'RootResourceId'] });
     });
 
     test('creates /{az-id} resource under /status', () => {
@@ -229,9 +222,9 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const resources = findResourcesByType(template, 'AWS::ApiGateway::Resource');
-      const azIdResource = resources.find((r) => r.Properties.PathPart === '{az-id}');
-      expect(azIdResource).toBeDefined();
+      const azId = resourceOf(template, apigStack, apigStack.azIdResource);
+      expect(azId.Properties.PathPart).toBe('{az-id}');
+      expect(azId.Properties.ParentId).toEqual({ Ref: logicalIdOf(apigStack, apigStack.statusResource) });
     });
 
     test('creates GET method on /{az-id} resource', () => {
@@ -240,9 +233,9 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      template.hasResourceProperties('AWS::ApiGateway::Method', {
-        HttpMethod: 'GET',
-      });
+      const method = resourceOf(template, apigStack, apigStack.getAzStatusMethod);
+      expect(method.Properties.HttpMethod).toBe('GET');
+      expect(method.Properties.ResourceId).toEqual({ Ref: logicalIdOf(apigStack, apigStack.azIdResource) });
     });
   });
 
@@ -253,9 +246,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const methods = findResourcesByType(template, 'AWS::ApiGateway::Method');
-      const getMethod = methods.find((m) => m.Properties.HttpMethod === 'GET');
-      expect(getMethod).toBeDefined();
+      const getMethod = resourceOf(template, apigStack, apigStack.getAzStatusMethod);
       expect(getMethod.Properties.Integration).toBeDefined();
       expect(getMethod.Properties.Integration.Type).toBe('AWS');
       expect(getMethod.Properties.Integration.IntegrationHttpMethod).toBe('POST');
@@ -267,8 +258,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const methods = findResourcesByType(template, 'AWS::ApiGateway::Method');
-      const getMethod = methods.find((m) => m.Properties.HttpMethod === 'GET');
+      const getMethod = resourceOf(template, apigStack, apigStack.getAzStatusMethod);
       expect(getMethod.Properties.Integration.RequestTemplates).toBeDefined();
       expect(getMethod.Properties.Integration.RequestTemplates['application/json']).toBeDefined();
     });
@@ -279,8 +269,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const methods = findResourcesByType(template, 'AWS::ApiGateway::Method');
-      const getMethod = methods.find((m) => m.Properties.HttpMethod === 'GET');
+      const getMethod = resourceOf(template, apigStack, apigStack.getAzStatusMethod);
       expect(getMethod.Properties.Integration.IntegrationResponses).toBeDefined();
       expect(getMethod.Properties.Integration.IntegrationResponses.length).toBeGreaterThan(0);
       const responseTemplate = getMethod.Properties.Integration.IntegrationResponses[0].ResponseTemplates;
@@ -294,8 +283,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const methods = findResourcesByType(template, 'AWS::ApiGateway::Method');
-      const getMethod = methods.find((m) => m.Properties.HttpMethod === 'GET');
+      const getMethod = resourceOf(template, apigStack, apigStack.getAzStatusMethod);
       expect(getMethod.Properties.MethodResponses).toBeDefined();
       const response200 = getMethod.Properties.MethodResponses.find((r: any) => r.StatusCode === '200');
       expect(response200).toBeDefined();
@@ -309,9 +297,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const roles = findResourcesByType(template, 'AWS::IAM::Role');
-      const apiGatewayRole = roles.find((r) => r.Properties.Path === '/az-evacuation/');
-      expect(apiGatewayRole).toBeDefined();
+      const apiGatewayRole = resourceOf(template, apigStack, apigStack.apiGatewayRole);
+      expect(apiGatewayRole.Properties.Path).toBe('/az-evacuation/');
       expect(apiGatewayRole.Properties.AssumeRolePolicyDocument.Statement[0].Principal.Service).toBe('apigateway.amazonaws.com');
     });
 
@@ -321,9 +308,10 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const managedPolicies = findResourcesByType(template, 'AWS::IAM::ManagedPolicy');
-      const ddbPolicy = managedPolicies.find((p) => p.Properties.Path === '/az-evacuation/');
-      expect(ddbPolicy).toBeDefined();
+      const ddbPolicy = resourceOf(template, apigStack, apigStack.apiGatewayPolicy);
+      // API Gateway's role holds it.
+      expect(resourceOf(template, apigStack, apigStack.apiGatewayRole).Properties.ManagedPolicyArns)
+        .toContainEqual({ Ref: logicalIdOf(apigStack, apigStack.apiGatewayPolicy) });
       const statements = ddbPolicy.Properties.PolicyDocument.Statement;
       const ddbStatement = statements.find((s: any) =>
         Array.isArray(s.Action) && s.Action.includes('dynamodb:GetItem'),
@@ -337,8 +325,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const managedPolicies = findResourcesByType(template, 'AWS::IAM::ManagedPolicy');
-      const ddbPolicy = managedPolicies.find((p) => p.Properties.Path === '/az-evacuation/');
+      const ddbPolicy = resourceOf(template, apigStack, apigStack.apiGatewayPolicy);
       const statements = ddbPolicy.Properties.PolicyDocument.Statement;
       const ddbStatement = statements.find((s: any) =>
         Array.isArray(s.Action) && s.Action.includes('dynamodb:GetItem'),
@@ -354,9 +341,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const roles = findResourcesByType(template, 'AWS::IAM::Role');
-      const runbookRole = roles.find((r) => r.Properties.Path === '/az-circuit-breaker/');
-      expect(runbookRole).toBeDefined();
+      const runbookRole = resourceOf(template, apigStack, apigStack.runbookRole);
+      expect(runbookRole.Properties.Path).toBe('/az-circuit-breaker/');
       expect(runbookRole.Properties.AssumeRolePolicyDocument.Statement[0].Principal.Service).toBe('ssm.amazonaws.com');
     });
 
@@ -366,9 +352,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const managedPolicies = findResourcesByType(template, 'AWS::IAM::ManagedPolicy');
-      const runbookPolicy = managedPolicies.find((p) => p.Properties.Path === '/az-circuit-breaker/');
-      expect(runbookPolicy).toBeDefined();
+      const runbookPolicy = resourceOf(template, apigStack, apigStack.runbookPolicy);
       const statements = runbookPolicy.Properties.PolicyDocument.Statement;
       const ddbStatement = statements.find((s: any) =>
         Array.isArray(s.Action) && s.Action.includes('dynamodb:UpdateItem'),
@@ -417,9 +401,7 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      expect(documents.length).toBe(1);
-      expect(documents[0].Properties.Content.schemaVersion).toBe('0.3');
+      expect(resourceOf(template, apigStack, apigStack.automationDocument).Properties.Content.schemaVersion).toBe('0.3');
     });
 
     test('document references runbook IAM role', () => {
@@ -428,8 +410,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      expect(documents[0].Properties.Content.assumeRole).toBeDefined();
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      expect(document.Properties.Content.assumeRole).toBeDefined();
     });
 
     test('exposes automation document as public property', () => {
@@ -448,8 +430,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const params = documents[0].Properties.Content.parameters;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const params = document.Properties.Content.parameters;
       expect(params.AZ).toBeDefined();
       expect(params.AZ.type).toBe('String');
       expect(params.AZ.allowedValues).toEqual(availabilityZoneIds);
@@ -461,8 +443,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const params = documents[0].Properties.Content.parameters;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const params = document.Properties.Content.parameters;
       expect(params.IsHealthy).toBeDefined();
       expect(params.IsHealthy.type).toBe('Boolean');
       expect(params.IsHealthy.allowedValues).toEqual(['true', 'false']);
@@ -476,8 +458,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const updateStep = mainSteps.find((s: any) => s.name === 'UpdateAZ');
       expect(updateStep).toBeDefined();
     });
@@ -488,8 +470,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const updateStep = mainSteps.find((s: any) => s.name === 'UpdateAZ');
       expect(updateStep.action).toBe('aws:executeAwsApi');
       expect(updateStep.isEnd).toBe(true);
@@ -501,8 +483,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const updateStep = mainSteps.find((s: any) => s.name === 'UpdateAZ');
       expect(updateStep.inputs.Service).toBe('dynamodb');
       expect(updateStep.inputs.Api).toBe('UpdateItem');
@@ -514,8 +496,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const updateStep = mainSteps.find((s: any) => s.name === 'UpdateAZ');
       expect(updateStep.inputs.TableName).toBeDefined();
     });
@@ -526,8 +508,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const updateStep = mainSteps.find((s: any) => s.name === 'UpdateAZ');
       expect(updateStep.inputs.Key).toBeDefined();
       expect(updateStep.inputs.Key['AZ-ID']).toBeDefined();
@@ -540,8 +522,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const updateStep = mainSteps.find((s: any) => s.name === 'UpdateAZ');
       expect(updateStep.inputs.ExpressionAttributeValues).toBeDefined();
       expect(updateStep.inputs.ExpressionAttributeValues[':h']).toBeDefined();
@@ -554,8 +536,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const updateStep = mainSteps.find((s: any) => s.name === 'UpdateAZ');
       expect(updateStep.inputs.ExpressionAttributeValues[':dt']).toBeDefined();
       expect(updateStep.inputs.ExpressionAttributeValues[':dt'].S).toBe('{{global:DATE_TIME}}');
@@ -569,8 +551,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const updateStep = mainSteps.find((s: any) => s.name === 'UpdateAZ');
       expect(updateStep.inputs.UpdateExpression).toBeDefined();
       expect(updateStep.inputs.UpdateExpression).toContain('SET Healthy = :h');
@@ -585,8 +567,8 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       });
 
       const template = Template.fromStack(apigStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const params = documents[0].Properties.Content.parameters;
+      const document = resourceOf(template, apigStack, apigStack.automationDocument);
+      const params = document.Properties.Content.parameters;
       expect(params.AZ.allowedValues).toEqual(customAzIds);
     });
   });
@@ -604,13 +586,13 @@ describe('SelfManagedHttpEndpointApigStack', () => {
       template.resourceCountIs('AWS::ApiGateway::Stage', 1);
       template.resourceCountIs('AWS::SSM::Document', 1);
 
-      // At least 2 IAM roles (API Gateway execution role and runbook role)
-      const roleCount = findResourcesByType(template, 'AWS::IAM::Role').length;
-      expect(roleCount).toBeGreaterThanOrEqual(2);
-
-      // At least 2 managed policies (DynamoDB access for API Gateway and runbook)
-      const policyCount = findResourcesByType(template, 'AWS::IAM::ManagedPolicy').length;
-      expect(policyCount).toBeGreaterThanOrEqual(2);
+      // The API Gateway execution role and the runbook role, each with its managed policy
+      for (const construct of [apigStack.apiGatewayRole, apigStack.runbookRole]) {
+        expect(resourceOf(template, apigStack, construct).Type).toBe('AWS::IAM::Role');
+      }
+      for (const construct of [apigStack.apiGatewayPolicy, apigStack.runbookPolicy]) {
+        expect(resourceOf(template, apigStack, construct).Type).toBe('AWS::IAM::ManagedPolicy');
+      }
     });
   });
 });

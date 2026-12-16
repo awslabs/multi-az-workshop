@@ -49,6 +49,16 @@ export class AwsLoadBalancerController extends Construct {
    */
   public readonly waitableNode: IDependable;
 
+  /**
+   * The controller's service account (its Pod Identity association names it)
+   */
+  public readonly serviceAccount: eks.KubernetesManifest;
+
+  /**
+   * The controller's Helm release
+   */
+  public readonly chart: eks.HelmChart;
+
   constructor(scope: Construct, id: string, props: AwsLoadBalancerControllerProps) {
     super(scope, id);
 
@@ -65,7 +75,7 @@ export class AwsLoadBalancerController extends Construct {
     lbControllerRole.addManagedPolicy(loadBalancerControllerManagedPolicy);
 
     // Create service account
-    const loadBalancerServiceAccount = new eks.KubernetesManifest(this, 'LoadBalancerServiceAccount', {
+    const loadBalancerServiceAccount = this.serviceAccount = new eks.KubernetesManifest(this, 'LoadBalancerServiceAccount', {
       cluster: props.cluster,
       manifest: [
         {
@@ -112,7 +122,7 @@ export class AwsLoadBalancerController extends Construct {
     });
 
     // Install AWS Load Balancer Controller Helm chart
-    const loadBalancerController = props.cluster.addHelmChart('AwsLoadBalancerController', {
+    const loadBalancerController = this.chart = props.cluster.addHelmChart('AwsLoadBalancerController', {
       chart: LB_CONTROLLER_CHART,
       repository: loadBalancerControllerHelmChartRepo.uri,
       namespace: 'kube-system',

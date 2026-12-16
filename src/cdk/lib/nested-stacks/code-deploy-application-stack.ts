@@ -68,6 +68,16 @@ export class CodeDeployApplicationStack extends NestedStackWithSource {
    */
   public readonly frontEndDeploymentGroup: cdk.CfnResource;
 
+  /**
+   * The deployment group that makes the fleet's first deployment (all at once, at stack create)
+   */
+  public readonly initialDeploymentGroup: codedeploy.CfnDeploymentGroup;
+
+  /**
+   * The role CodeDeploy deploys as
+   */
+  public readonly role: iam.Role;
+
   constructor(scope: cdk.Stack, id: string, props: CodeDeployApplicationStackProps) {
     super(scope, id, props);
 
@@ -91,7 +101,7 @@ export class CodeDeployApplicationStack extends NestedStackWithSource {
     });
 
     // Create IAM role for CodeDeploy
-    const role = new iam.Role(this, 'CodeDeployRole', {
+    const role = this.role = new iam.Role(this, 'CodeDeployRole', {
       path: iamResourcePath,
       description: 'The IAM role used by CodeDeploy',
       assumedBy: new iam.ServicePrincipal('codedeploy.amazonaws.com'),
@@ -174,7 +184,7 @@ export class CodeDeployApplicationStack extends NestedStackWithSource {
     });
 
     // Create standard deployment group with initial deployment
-    new codedeploy.CfnDeploymentGroup(this, 'DeploymentGroup', {
+    this.initialDeploymentGroup = new codedeploy.CfnDeploymentGroup(this, 'DeploymentGroup', {
       applicationName: this.application.applicationName,
       serviceRoleArn: role.roleArn,
       autoScalingGroups: [props.ec2Fleet.autoScalingGroup.autoScalingGroupName],

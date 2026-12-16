@@ -16,7 +16,7 @@ import {
   ecrImportArtifacts,
 } from '../../helpers/assertion-helpers';
 import { createMockVpc } from '../../helpers/mock-factories';
-import { synthesizeStack } from '../../helpers/stack-helpers';
+import { resourceOf, synthesizeStack } from '../../helpers/stack-helpers';
 import { createTestApp, createTestStack } from '../../helpers/test-fixtures';
 
 describe('Istio', () => {
@@ -26,6 +26,10 @@ describe('Istio', () => {
   let sharedVpc: ec2.Vpc;
   let sharedCluster: eks.Cluster;
   let sharedEcrImport: CreEcrImport;
+  let sharedIstio: Istio;
+  /** Istio's Helm releases in install order, from its own `charts` property. */
+  const istioCharts = (): any[] => [sharedIstio.charts.base, sharedIstio.charts.istiod, sharedIstio.charts.cni]
+    .map((c) => resourceOf(sharedTemplate, sharedStack, c));
   let sharedTemplate: any;
 
   beforeAll(() => {
@@ -61,7 +65,7 @@ describe('Istio', () => {
     sharedEcrImport = new CreEcrImport(sharedStack, 'EcrImport');
 
     // Create Istio with default configuration
-    new Istio(sharedStack, 'Istio', {
+    sharedIstio = new Istio(sharedStack, 'Istio', {
       cluster: sharedCluster,
       ecrImport: sharedEcrImport,
       version: '1.29.0',
@@ -234,7 +238,7 @@ describe('Istio', () => {
 
   describe('ECR import (CreEcrImport)', () => {
     test('loads the three charts and three images into ECR', () => {
-      const { artifacts } = ecrImportArtifacts(sharedTemplate);
+      const { artifacts } = ecrImportArtifacts(sharedTemplate, sharedStack, sharedEcrImport);
       expect(artifacts.map((a) => [a.kind, a.tag]).sort()).toEqual([
         ['helm', '1.29.0'], ['helm', '1.29.0'], ['helm', '1.29.0'],
         // The distroless images, in the repositories global.hub (<registry>/istio) names.
@@ -247,15 +251,14 @@ describe('Istio', () => {
     });
 
     test('every chart installs only after the import has loaded its chart and images into ECR', () => {
-      const { id } = ecrImportArtifacts(sharedTemplate);
-      const charts = Object.values(sharedTemplate.toJSON().Resources).filter((r: any) => r.Type === 'Custom::AWSCDK-EKS-HelmChart');
-      expect(charts.map((r: any) => r.Properties.Chart).sort()).toEqual(['base', 'cni', 'istiod']);
+      const { id } = ecrImportArtifacts(sharedTemplate, sharedStack, sharedEcrImport);
+      const charts = istioCharts();
+      expect(charts.map((r: any) => r.Properties.Chart)).toEqual(['base', 'istiod', 'cni']);
       for (const r of charts as any[]) expect(r.DependsOn).toContain(id);
     });
 
     test('installs each chart from its OCI repository in ECR', () => {
-      const charts = Object.values(sharedTemplate.toJSON().Resources).filter((r: any) => r.Type === 'Custom::AWSCDK-EKS-HelmChart');
-      for (const r of charts as any[]) {
+      for (const r of istioCharts()) {
         const [, parts] = r.Properties.Repository['Fn::Join'];
         expect(parts[0]).toMatch(/^oci:\/\//);
       }

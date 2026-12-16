@@ -25,19 +25,43 @@ export class SelfManagedHttpEndpointApigStack extends cdk.NestedStack {
   public readonly resourcePath: string;
   public readonly automationDocument: ssm.CfnDocument;
 
+  /** The table holding each AZ's health (`AZ-ID` → `Healthy`) */
+  public readonly table: dynamodb.Table;
+
+  /** `/status` */
+  public readonly statusResource: apigateway.Resource;
+
+  /** `/status/{az-id}` */
+  public readonly azIdResource: apigateway.Resource;
+
+  /** `GET /status/{az-id}`: the AZ's state, from DynamoDB */
+  public readonly getAzStatusMethod: apigateway.Method;
+
+  /** The role API Gateway reads the table as */
+  public readonly apiGatewayRole: iam.Role;
+
+  /** The table access API Gateway's role has */
+  public readonly apiGatewayPolicy: iam.ManagedPolicy;
+
+  /** The role the automation document runs as */
+  public readonly runbookRole: iam.Role;
+
+  /** The table access the automation document's role has */
+  public readonly runbookPolicy: iam.ManagedPolicy;
+
   constructor(scope: Construct, id: string, props: SelfManagedHttpEndpointApigStackProps) {
     super(scope, id, props);
 
     const failOpen = props.failOpen ?? true;
 
-    const table = new dynamodb.Table(this, 'table', {
+    const table = this.table = new dynamodb.Table(this, 'table', {
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
       partitionKey: { name: 'AZ-ID', type: dynamodb.AttributeType.STRING },
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 
-    const ddbManagedPolicy = new iam.ManagedPolicy(this, 'ddbManagedPolicy', {
+    const ddbManagedPolicy = this.apiGatewayPolicy = new iam.ManagedPolicy(this, 'ddbManagedPolicy', {
       path: '/az-evacuation/',
       statements: [
         new iam.PolicyStatement({
@@ -52,7 +76,7 @@ export class SelfManagedHttpEndpointApigStack extends cdk.NestedStack {
       ],
     });
 
-    const apiGatewayRole = new iam.Role(this, 'executionRole', {
+    const apiGatewayRole = this.apiGatewayRole = new iam.Role(this, 'executionRole', {
       assumedBy: new iam.ServicePrincipal('apigateway.amazonaws.com'),
       path: '/az-evacuation/',
       managedPolicies: [ddbManagedPolicy],
@@ -71,9 +95,9 @@ export class SelfManagedHttpEndpointApigStack extends cdk.NestedStack {
       },
     });
 
-    this.api.root
-      .addResource('status')
-      .addResource('{az-id}')
+    this.statusResource = this.api.root.addResource('status');
+    this.azIdResource = this.statusResource.addResource('{az-id}');
+    this.getAzStatusMethod = this.azIdResource
       .addMethod('GET', new apigateway.Integration({
         type: apigateway.IntegrationType.AWS,
         uri: cdk.Fn.sub('arn:${AWS::Partition}:apigateway:${AWS::Region}:dynamodb:action/GetItem'),
@@ -107,14 +131,14 @@ export class SelfManagedHttpEndpointApigStack extends cdk.NestedStack {
             ),
           },
         },
-      }))
-      .addMethodResponse({
-        statusCode: '200',
-      });
+      }));
+    this.getAzStatusMethod.addMethodResponse({
+      statusCode: '200',
+    });
 
     this.resourcePath = cdk.Fn.join('', ['/', this.api.deploymentStage.stageName, '/status/']);
 
-    const runbookManagedPolicy = new iam.ManagedPolicy(this, 'runbookManagedPolicy', {
+    const runbookManagedPolicy = this.runbookPolicy = new iam.ManagedPolicy(this, 'runbookManagedPolicy', {
       path: '/az-circuit-breaker/',
       statements: [
         new iam.PolicyStatement({
@@ -128,7 +152,7 @@ export class SelfManagedHttpEndpointApigStack extends cdk.NestedStack {
       ],
     });
 
-    const runbookRole = new iam.Role(this, 'runbookRole', {
+    const runbookRole = this.runbookRole = new iam.Role(this, 'runbookRole', {
       assumedBy: new iam.ServicePrincipal('ssm.amazonaws.com'),
       path: '/az-circuit-breaker/',
       managedPolicies: [runbookManagedPolicy],

@@ -66,6 +66,31 @@ export class VpcIpV6 extends ec2.Vpc implements IVpcIpV6 {
   public readonly ipV6Only: boolean;
   public readonly ipV6Enabled: boolean;
 
+  /**
+   * The output listing the availability zones
+   */
+  public readonly availabilityZonesOutput: cdk.CfnOutput;
+
+  /**
+   * The output listing the VPC's IPv6 CIDR blocks, when IPv6 is enabled
+   */
+  public readonly ipv6CidrBlocksOutput?: cdk.CfnOutput;
+
+  /**
+   * The Amazon-provided IPv6 CIDR block, when IPv6 is enabled
+   */
+  public readonly amazonProvidedIpv6CidrBlock?: ec2.CfnVPCCidrBlock;
+
+  /**
+   * The egress-only internet gateway the private subnets' IPv6 traffic leaves by, when there are any
+   */
+  public readonly egressOnlyInternetGateway?: ec2.CfnEgressOnlyInternetGateway;
+
+  /**
+   * Each public and private subnet's `::/0` route (isolated subnets have none)
+   */
+  public readonly ipv6DefaultRoutes: ReadonlyMap<ec2.ISubnet, ec2.CfnRoute>;
+
   constructor(scope: Construct, id: string, props: VpcIpV6Props) {
     // Set default IP addresses if not provided
     const vpcProps: ec2.VpcProps = {
@@ -81,10 +106,12 @@ export class VpcIpV6 extends ec2.Vpc implements IVpcIpV6 {
 
     this.ipV6Only = subnetConfig.every((x) => x.subnetIpConfiguration === IPAddressType.IPv6);
     this.ipV6Enabled = dualStack || ipv6;
+    const ipv6DefaultRoutes = new Map<ec2.ISubnet, ec2.CfnRoute>();
+    this.ipv6DefaultRoutes = ipv6DefaultRoutes;
 
     if (dualStack || ipv6) {
       // Create IPv6 CIDR block
-      const ipv6Block = new ec2.CfnVPCCidrBlock(this, 'IPv6CidrBlock', {
+      const ipv6Block = this.amazonProvidedIpv6CidrBlock = new ec2.CfnVPCCidrBlock(this, 'IPv6CidrBlock', {
         amazonProvidedIpv6CidrBlock: true,
         vpcId: this.vpcId,
       });
@@ -112,6 +139,7 @@ export class VpcIpV6 extends ec2.Vpc implements IVpcIpV6 {
             routerType: ec2.RouterType.GATEWAY,
             routerId: this.internetGatewayId,
           });
+          ipv6DefaultRoutes.set(subnet, subnet.node.findChild('IPv6DefaultRoute') as ec2.CfnRoute);
         }
 
         if (config?.subnetIpConfiguration === IPAddressType.IPv6) {
@@ -122,7 +150,7 @@ export class VpcIpV6 extends ec2.Vpc implements IVpcIpV6 {
 
       // Configure private subnets with egress
       if (this.privateSubnets.length > 0) {
-        const egw = new ec2.CfnEgressOnlyInternetGateway(this, 'EgressGateway', {
+        const egw = this.egressOnlyInternetGateway = new ec2.CfnEgressOnlyInternetGateway(this, 'EgressGateway', {
           vpcId: this.vpcId,
         });
 
@@ -139,6 +167,7 @@ export class VpcIpV6 extends ec2.Vpc implements IVpcIpV6 {
             routerType: ec2.RouterType.EGRESS_ONLY_INTERNET_GATEWAY,
             routerId: egw.attrId,
           });
+          ipv6DefaultRoutes.set(subnet, subnet.node.findChild('IPv6DefaultRoute') as ec2.CfnRoute);
 
           if (config?.subnetIpConfiguration === IPAddressType.IPv6) {
             sub.cidrBlock = undefined;
@@ -163,13 +192,13 @@ export class VpcIpV6 extends ec2.Vpc implements IVpcIpV6 {
     }
 
     // Output availability zones (no export: nothing imports it, and stacks never pass values through exports)
-    new cdk.CfnOutput(this, 'AvailabilityZones', {
+    this.availabilityZonesOutput = new cdk.CfnOutput(this, 'AvailabilityZones', {
       value: cdk.Fn.join(',', props.availabilityZones ?? []),
     });
 
     // Output IPv6 CIDR blocks if enabled
     if (this.ipV6Enabled) {
-      new cdk.CfnOutput(this, 'VpcIpv6CidrBlocks', {
+      this.ipv6CidrBlocksOutput = new cdk.CfnOutput(this, 'VpcIpv6CidrBlocks', {
         value: cdk.Fn.join(',', this.vpcIpv6CidrBlocks),
       });
     }

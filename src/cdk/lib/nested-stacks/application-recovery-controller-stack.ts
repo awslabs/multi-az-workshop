@@ -12,14 +12,23 @@ export interface ApplicationRecoveryControllerStackProps extends cdk.NestedStack
 export class ApplicationRecoveryControllerStack extends cdk.NestedStack {
   public readonly routingControlsPerAvailabilityZoneId: Record<string, route53recoverycontrol.CfnRoutingControl>;
 
+  /** The ARC cluster the routing controls are in */
+  public readonly cluster: route53recoverycontrol.CfnCluster;
+
+  /** The safety rule: at least the asserted share of the routing controls stays on */
+  public readonly safetyRule: route53recoverycontrol.CfnSafetyRule;
+
+  /** The control panel the routing controls and the safety rule are on */
+  public readonly controlPanel: route53recoverycontrol.CfnControlPanel;
+
   constructor(scope: Construct, id: string, props: ApplicationRecoveryControllerStackProps) {
     super(scope, id, props);
 
-    const cluster = new route53recoverycontrol.CfnCluster(this, 'Cluster', {
+    const cluster = this.cluster = new route53recoverycontrol.CfnCluster(this, 'Cluster', {
       name: 'AZEvacuationCluster',
     });
 
-    const cp = new route53recoverycontrol.CfnControlPanel(this, 'ControlPlane', {
+    const cp = this.controlPanel = new route53recoverycontrol.CfnControlPanel(this, 'ControlPlane', {
       clusterArn: cluster.attrClusterArn,
       name: 'AZEvacuationControlPanel',
     });
@@ -35,7 +44,7 @@ export class ApplicationRecoveryControllerStack extends cdk.NestedStack {
         });
     }
 
-    new route53recoverycontrol.CfnSafetyRule(this, 'Assertion', {
+    this.safetyRule = new route53recoverycontrol.CfnSafetyRule(this, 'Assertion', {
       controlPanelArn: cp.attrControlPanelArn,
       name: 'AtMost1AZOff',
       assertionRule: {

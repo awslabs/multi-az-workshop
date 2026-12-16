@@ -5,7 +5,7 @@ import * as cdk from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import { CodeDeployApplicationStack } from '../../../src/cdk/lib/nested-stacks/code-deploy-application-stack';
-import { synthesizeStack, findResourcesByType, findResourceByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, resourceOf } from '../../helpers/stack-helpers';
 
 describe('CodeDeployApplicationStack', () => {
   let app: cdk.App;
@@ -70,7 +70,7 @@ describe('CodeDeployApplicationStack', () => {
     });
 
     test('creates nested stack resource', () => {
-      new CodeDeployApplicationStack(parentStack, 'CodeDeployStack', {
+      const codeDeployStack = new CodeDeployApplicationStack(parentStack, 'CodeDeployStack', {
         ec2Fleet: mockEc2Fleet,
         applicationKey: 'app.zip',
         totalEC2InstancesInFleet: 6,
@@ -80,9 +80,7 @@ describe('CodeDeployApplicationStack', () => {
       });
       const template = Template.fromStack(parentStack);
 
-      // Count nested stacks (EC2Fleet + CodeDeploy)
-      const nestedStacks = findResourcesByType(template, 'AWS::CloudFormation::Stack');
-      expect(nestedStacks.length).toBeGreaterThanOrEqual(1);
+      expect(resourceOf(template, parentStack, codeDeployStack.nestedStackResource!).Type).toBe('AWS::CloudFormation::Stack');
     });
   });
 
@@ -176,7 +174,8 @@ describe('CodeDeployApplicationStack', () => {
       });
       const template = Template.fromStack(codeDeployStack);
 
-      const deploymentGroups = findResourcesByType(template, 'AWS::CodeDeploy::DeploymentGroup');
+      const deploymentGroups = [codeDeployStack.frontEndDeploymentGroup, codeDeployStack.initialDeploymentGroup]
+        .map((group) => resourceOf(template, codeDeployStack, group));
       deploymentGroups.forEach((group) => {
         expect(group.Properties.ApplicationName).toBeDefined();
       });
@@ -193,7 +192,8 @@ describe('CodeDeployApplicationStack', () => {
       });
       const template = Template.fromStack(codeDeployStack);
 
-      const deploymentGroups = findResourcesByType(template, 'AWS::CodeDeploy::DeploymentGroup');
+      const deploymentGroups = [codeDeployStack.frontEndDeploymentGroup, codeDeployStack.initialDeploymentGroup]
+        .map((group) => resourceOf(template, codeDeployStack, group));
       deploymentGroups.forEach((group) => {
         expect(group.Properties.DeploymentStyle).toEqual({
           DeploymentOption: 'WITH_TRAFFIC_CONTROL',
@@ -406,7 +406,7 @@ describe('CodeDeployApplicationStack', () => {
       });
       const template = Template.fromStack(codeDeployStack);
 
-      const role = findResourceByType(template, 'AWS::IAM::Role');
+      const role = resourceOf(template, codeDeployStack, codeDeployStack.role);
       expect(role.Properties.ManagedPolicyArns).toBeDefined();
       expect(role.Properties.ManagedPolicyArns.length).toBeGreaterThan(0);
     });
@@ -497,7 +497,8 @@ describe('CodeDeployApplicationStack', () => {
       });
       const template = Template.fromStack(codeDeployStack);
 
-      const deploymentGroups = findResourcesByType(template, 'AWS::CodeDeploy::DeploymentGroup');
+      const deploymentGroups = [codeDeployStack.frontEndDeploymentGroup, codeDeployStack.initialDeploymentGroup]
+        .map((group) => resourceOf(template, codeDeployStack, group));
       deploymentGroups.forEach((group) => {
         expect(group.Properties.LoadBalancerInfo).toBeDefined();
         expect(group.Properties.LoadBalancerInfo.TargetGroupInfoList).toBeDefined();
@@ -564,10 +565,9 @@ describe('CodeDeployApplicationStack', () => {
       });
       const template = Template.fromStack(codeDeployStack);
 
-      const zonalGroup = findResourcesByType(template, 'AWS::CodeDeploy::DeploymentGroup')
-        .find((group) => group.Properties.DeploymentGroupName === 'ZonalDeploymentGroup');
+      const zonalGroup = resourceOf(template, codeDeployStack, codeDeployStack.frontEndDeploymentGroup);
 
-      expect(zonalGroup?.Properties.AlarmConfiguration).toBeUndefined();
+      expect(zonalGroup.Properties.AlarmConfiguration).toBeUndefined();
     });
 
     test('handles multiple alarms', () => {
@@ -591,10 +591,9 @@ describe('CodeDeployApplicationStack', () => {
       });
       const template = Template.fromStack(codeDeployStack);
 
-      const zonalGroup = findResourcesByType(template, 'AWS::CodeDeploy::DeploymentGroup')
-        .find((group) => group.Properties.DeploymentGroupName === 'ZonalDeploymentGroup');
+      const zonalGroup = resourceOf(template, codeDeployStack, codeDeployStack.frontEndDeploymentGroup);
 
-      expect(zonalGroup?.Properties.AlarmConfiguration.Alarms.length).toBe(2);
+      expect(zonalGroup.Properties.AlarmConfiguration.Alarms.length).toBe(2);
     });
   });
 

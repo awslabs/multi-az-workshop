@@ -53,6 +53,16 @@ export class EKSApplication extends Construct {
    */
   public readonly appTargetGroup: elbv2.IApplicationTargetGroup;
 
+  /**
+   * The ConfigMap with the CloudWatch agent's configuration (the app pod's sidecar mounts it)
+   */
+  public readonly agentConfigMap: eks.KubernetesManifest;
+
+  /**
+   * The app's namespace
+   */
+  public readonly namespace: eks.KubernetesManifest;
+
   constructor(scope: Construct, id: string, props: EKSApplicationProps) {
     super(scope, id);
 
@@ -135,7 +145,7 @@ export class EKSApplication extends Construct {
     });
 
     // Create namespace
-    const appNamespace = new eks.KubernetesManifest(this, 'AppNamespace', {
+    const appNamespace = this.namespace = new eks.KubernetesManifest(this, 'AppNamespace', {
       cluster: props.cluster,
       manifest: [
         {
@@ -276,7 +286,7 @@ export class EKSApplication extends Construct {
     );
 
     // Create CloudWatch agent config map
-    const agentConfigMap = props.cluster.addManifest('CloudWatchAgentConfigMap', {
+    const agentConfigMap = this.agentConfigMap = props.cluster.addManifest('CloudWatchAgentConfigMap', {
       apiVersion: 'v1',
       kind: 'ConfigMap',
       metadata: {

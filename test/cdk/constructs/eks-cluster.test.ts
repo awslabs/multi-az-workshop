@@ -13,7 +13,7 @@ import {
   assertResourceProperties,
 } from '../../helpers/assertion-helpers';
 import { createMockVpc, createMockSecurityGroup } from '../../helpers/mock-factories';
-import { synthesizeStack } from '../../helpers/stack-helpers';
+import { resourceOf, synthesizeStack } from '../../helpers/stack-helpers';
 import { createTestApp, createTestStack } from '../../helpers/test-fixtures';
 
 describe('EKSCluster', () => {
@@ -226,11 +226,8 @@ describe('EKSCluster', () => {
       const waiter = new ssm.StringParameter(stack, 'Waiter', { stringValue: 'x' });
       waiter.node.addDependency(cluster.workloadCapacity);
       const t = synthesizeStack(stack);
-      const ingress = Object.keys(t.findResources('AWS::EC2::SecurityGroupIngress'))
-        .filter((id) => /WorkerPeerSecurityGroupIngress|LambdaKubectlIngressRule/.test(id));
-      expect(ingress).toHaveLength(2);
-      const dependsOn: string[] = Object.values<any>(t.findResources('AWS::SSM::Parameter')).find((r) => r.Properties.Value === 'x').DependsOn;
-      for (const id of ingress) expect(dependsOn).toContain(id);
+      const dependsOn: string[] = resourceOf(t, stack, waiter).DependsOn;
+      for (const rule of [cluster.workerPeerIngress, cluster.controlPlaneIngress]) expect(dependsOn).toContain(stack.getLogicalId(rule));
     });
   });
 
