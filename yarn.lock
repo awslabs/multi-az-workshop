@@ -42,13 +42,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@aws-cdk/lambda-layer-kubectl-v35@npm:^2.0.0":
-  version: 2.2.2
-  resolution: "@aws-cdk/lambda-layer-kubectl-v35@npm:2.2.2"
+"@aws-cdk/lambda-layer-kubectl-v37@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "@aws-cdk/lambda-layer-kubectl-v37@npm:2.0.0"
   peerDependencies:
     aws-cdk-lib: ^2.224.0
     constructs: ^10.0.5
-  checksum: 10c0/cbf67e1d19cd283c20679ee4264999e58e59f52379635734d6afe70d7c0d96d8064d539dbb80bbe3ae6aee0bf6f1b73e9cff331f804de7d15065ad46160bed4c
+  checksum: 10c0/d1c084570357504575410de6e4fd51ef69b613c1d2e838108fcd6da9bb0d909ff3a514fcd13f8ef0445c0c59560766484a9aa4c57df82af82c2a37000da322b9
   languageName: node
   linkType: hard
 
@@ -5182,7 +5182,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "multi-az-workshop@workspace:."
   dependencies:
-    "@aws-cdk/lambda-layer-kubectl-v35": "npm:^2.0.0"
+    "@aws-cdk/lambda-layer-kubectl-v37": "npm:^2.0.0"
     "@cdklabs/multi-az-observability": "npm:0.0.1-alpha.60"
     "@cre/constructs": "link:./cre-constructs"
     "@stylistic/eslint-plugin": "npm:^2"

@@ -1,7 +1,7 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { KubectlV35Layer } from '@aws-cdk/lambda-layer-kubectl-v35';
+import { KubectlV37Layer } from '@aws-cdk/lambda-layer-kubectl-v37';
 import { CreEcrImport } from '@cre/constructs';
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
@@ -38,7 +38,7 @@ describe('AwsLoadBalancerController', () => {
       version: eks.KubernetesVersion.of('1.35'),
       defaultCapacity: 0,
       defaultCapacityType: eks.DefaultCapacityType.NODEGROUP,
-      kubectlProviderOptions: { kubectlLayer: new KubectlV35Layer(sharedStack, 'KubectlLayer') },
+      kubectlProviderOptions: { kubectlLayer: new KubectlV37Layer(sharedStack, 'KubectlLayer') },
     });
 
     // Create assets bucket
@@ -285,7 +285,7 @@ describe('AwsLoadBalancerController', () => {
         version: eks.KubernetesVersion.of('1.35'),
         defaultCapacity: 0,
         defaultCapacityType: eks.DefaultCapacityType.NODEGROUP,
-        kubectlProviderOptions: { kubectlLayer: new KubectlV35Layer(stack, 'TestKubectlLayer') },
+        kubectlProviderOptions: { kubectlLayer: new KubectlV37Layer(stack, 'TestKubectlLayer') },
       });
 
       const assetsBucket = new s3.Bucket(stack, 'TestAssetsBucket', {
@@ -340,7 +340,7 @@ describe('AwsLoadBalancerController', () => {
         version: eks.KubernetesVersion.of('1.35'),
         defaultCapacity: 0,
         defaultCapacityType: eks.DefaultCapacityType.NODEGROUP,
-        kubectlProviderOptions: { kubectlLayer: new KubectlV35Layer(stack, 'KubectlLayer') },
+        kubectlProviderOptions: { kubectlLayer: new KubectlV37Layer(stack, 'KubectlLayer') },
       });
 
       const assetsBucket = new s3.Bucket(stack, 'AssetsBucket', {
@@ -387,7 +387,7 @@ describe('AwsLoadBalancerController', () => {
         version: eks.KubernetesVersion.of('1.35'),
         defaultCapacity: 0,
         defaultCapacityType: eks.DefaultCapacityType.NODEGROUP,
-        kubectlProviderOptions: { kubectlLayer: new KubectlV35Layer(stack, 'KubectlLayer') },
+        kubectlProviderOptions: { kubectlLayer: new KubectlV37Layer(stack, 'KubectlLayer') },
       });
 
       const assetsBucket = new s3.Bucket(stack, 'AssetsBucket', {

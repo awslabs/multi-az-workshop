@@ -1,7 +1,7 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { KubectlV35Layer } from '@aws-cdk/lambda-layer-kubectl-v35';
+import { KubectlV37Layer } from '@aws-cdk/lambda-layer-kubectl-v37';
 import { CreEcrImport } from '@cre/constructs';
 import * as cdk from 'aws-cdk-lib';
 import { Match } from 'aws-cdk-lib/assertions';
@@ -43,7 +43,7 @@ describe('EKSApplication', () => {
       version: eks.KubernetesVersion.of('1.35'),
       defaultCapacity: 0,
       defaultCapacityType: eks.DefaultCapacityType.NODEGROUP,
-      kubectlProviderOptions: { kubectlLayer: new KubectlV35Layer(stack, 'KubectlLayer') },
+      kubectlProviderOptions: { kubectlLayer: new KubectlV37Layer(stack, 'KubectlLayer') },
     });
 
     // Create database cluster

@@ -1,9 +1,9 @@
 {
   "EKS": {
     "kind": "eks-kubernetes",
-    "version": "1.35",
+    "version": "1.37",
     "update": "none",
-    "note": "the kubectl Lambda layer package is @aws-cdk/lambda-layer-kubectl-v35; move both together"
+    "note": "the kubectl Lambda layer package is @aws-cdk/lambda-layer-kubectl-v37; move both together"
   },
   "VPC_CNI": {
     "kind": "eks-addon",
@@ -14,7 +14,7 @@
   "KUBE_PROXY": {
     "kind": "eks-addon",
     "addon": "kube-proxy",
-    "version": "v1.35.3-eksbuild.78",
+    "version": "v1.37.0-eksbuild.48",
     "update": "minor"
   },
   "COREDNS": {
@@ -32,7 +32,7 @@
   "EKS_NODE_AMI": {
     "kind": "eks-node-ami",
     "ami": "amazon-linux-2023/arm64/standard",
-    "version": "1.35.11-20261210",
+    "version": "1.37.3-20261210",
     "update": "patch"
   },
   "EC2_AMI_ARM64": {
@@ -65,7 +65,7 @@
   },
   "KUBECTL": {
     "kind": "kubectl",
-    "version": "1.35.12",
+    "version": "1.37.4",
     "update": "patch"
   },
   "DOCKER_COMPOSE": {
