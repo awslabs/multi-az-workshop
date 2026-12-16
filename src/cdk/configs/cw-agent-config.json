@@ -5,7 +5,14 @@
             "AutoScalingGroupName": "${aws:AutoScalingGroupName}",
             "InstanceId": "${aws:InstanceId}"
         },
-        "aggregation_dimensions": [ ["AutoScalingGroupName"], ["InstanceId"]],
+        "aggregation_dimensions": [
+            [
+                "AutoScalingGroupName"
+            ],
+            [
+                "InstanceId"
+            ]
+        ],
         "metrics_collected": {
             "mem": {
                 "measurement": [
@@ -14,9 +21,18 @@
             },
             "disk": {
                 "measurement": [
-                    { "name": "free", "unit": "Megabytes"},
-                    { "name": "total", "unit": "Megabytes"},
-                    { "name": "used", "unit": "Megabytes"},
+                    {
+                        "name": "free",
+                        "unit": "Megabytes"
+                    },
+                    {
+                        "name": "total",
+                        "unit": "Megabytes"
+                    },
+                    {
+                        "name": "used",
+                        "unit": "Megabytes"
+                    },
                     "used_percent",
                     "inodes_free",
                     "inodes_used",
@@ -37,7 +53,7 @@
     },
     "logs": {
         "metrics_collected": {
-            "emf": {} 
+            "emf": {}
         },
         "logs_collected": {
             "files": {
@@ -68,12 +84,6 @@
                     }
                 ]
             }
-        }
-    },
-    "traces": {
-        "traces_collected": {
-            "xray": {},
-            "otlp": {}
         }
     }
 }

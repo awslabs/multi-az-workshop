@@ -7,17 +7,20 @@ import {
   InstrumentedServiceMultiAZObservability,
   BasicServiceMultiAZObservability,
 } from '@cdklabs/multi-az-observability';
+import { CreCfnParameter, CreStack, CreStackProps, CreVersions, WorkshopStudioMagic } from '@cre/constructs';
 import * as cdk from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import { KubernetesVersion } from 'aws-cdk-lib/aws-eks';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import { AuroraPostgresEngineVersion } from 'aws-cdk-lib/aws-rds';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
-import { CreCfnParameter, CreStack, CreStackProps, CreVersions, WorkshopStudioMagic } from '@cre/constructs';
+import { assetFiles } from './asset-files';
 import { InstanceArchitecture } from './constructs/eks-cluster';
 import { EnhancedApplicationLoadBalancer } from './constructs/enhanced-load-balancer';
 import { NestedStackWithSource } from './constructs/nested-stack-with-source';
-import { assetFiles } from './asset-files';
+import { TransactionSearch } from './constructs/transaction-search';
 import { ApplicationRecoveryControllerStack } from './nested-stacks/application-recovery-controller-stack';
 import { CodeDeployApplicationStack } from './nested-stacks/code-deploy-application-stack';
 import { DatabaseStack } from './nested-stacks/database-stack';
@@ -32,8 +35,6 @@ import { SelfManagedHttpEndpointApigStack } from './nested-stacks/self-managed-h
 import { SelfManagedHttpEndpointS3Stack } from './nested-stacks/self-managed-http-endpoint-s3-stack';
 import { EvacuationMethod } from './types';
 import { createService } from './utils/service-factory';
-import { AuroraPostgresEngineVersion } from 'aws-cdk-lib/aws-rds';
-import { KubernetesVersion } from 'aws-cdk-lib/aws-eks';
 
 /**
  * Properties for the MultiAZWorkshopStack
@@ -46,7 +47,7 @@ export interface MultiAZWorkshopStackProps extends CreStackProps {
  * The Multi-AZ Workshop's stack: the one template Workshop Studio deploys into each team's account
  */
 export class MultiAZWorkshopStack extends CreStack {
-  
+
   // Configuration constants
   private readonly evacuationMethod: EvacuationMethod;
   private readonly domain: string = 'example.com';
@@ -348,6 +349,9 @@ export class MultiAZWorkshopStack extends CreStack {
       delayMilliseconds: cdk.Duration.millis(150),
       packetLossPercent: 30,
     });
+
+    // The app's traces reach X-Ray through its OTLP endpoint, which needs Transaction Search.
+    new TransactionSearch(this, 'transaction-search');
 
     // Create Log Query Stack
     new LogQueryStack(this, 'log-query-', {

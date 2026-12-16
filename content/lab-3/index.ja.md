@@ -135,7 +135,6 @@ weight : 40
     "XRayTraceId": "Self=1-6676fa01-2362a70c18704d6560ea5c7f;Root=1-6676f9f4-17945ac70e1cea2158bf253f;Parent=44dc880efaeade3c;Sampled=1;Lineage=00f48b1e:0",
     "TraceId": "00-e59bc76562570eda97f5f003edb009ad-aa6c83f6b69ded41-00",
     "Path": "/home",
-    "OneBox": false,
     "Operation": "Home",
     "Region": "us-east-1",
     "AZ-ID": "use1-az4",

@@ -59,11 +59,6 @@ jobs:
       - name: Drop the AWS credentials
         id: drop_the_aws_credentials
         run: for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do echo "$v=" >> "$GITHUB_ENV"; done
-      - name: Install dotnet
-        id: install_dotnet
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
-        with:
-          dotnet-version: "10.0"
       - name: Generated files are current
         id: generated_files_are_current
         run: npx projen check:generated

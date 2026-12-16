@@ -1,6 +1,7 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import { CreEcrImport } from '@cre/constructs';
 import * as cdk from 'aws-cdk-lib';
 import * as eks_legacy from 'aws-cdk-lib/aws-eks';
 import * as eks from 'aws-cdk-lib/aws-eks-v2';
@@ -8,7 +9,6 @@ import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import { Construct } from 'constructs';
-import { CreEcrImport } from '@cre/constructs';
 import { ecrImportFiles } from '../asset-files';
 import { builtAsset } from '../built-asset';
 
@@ -125,13 +125,8 @@ export class EKSApplication extends Construct {
     new iam.ManagedPolicy(this, 'xrayManagedPolicy', {
       statements: [
         new iam.PolicyStatement({
-          actions: [
-            'xray:PutTraceSegments',
-            'xray:PutTelemetryRecords',
-            'xray:GetSamplingRules',
-            'xray:GetSamplingTargets',
-            'xray:GetSamplingStatisticSummaries',
-          ],
+          // X-Ray's OTLP traces endpoint authorizes as PutTraceSegments.
+          actions: ['xray:PutTraceSegments'],
           effect: iam.Effect.ALLOW,
           resources: ['*'],
         }),
@@ -289,7 +284,14 @@ export class EKSApplication extends Construct {
         namespace: props.namespace,
       },
       data: {
-        'cwagentconfig.json': `{"agent":{"omit_hostname":true,"region":"${cdk.Aws.REGION}"},"logs":{"metrics_collected":{"emf":{}}},"traces":{"traces_collected":{"xray":{},"otlp":{}} } }`,
+        'cwagentconfig.json': JSON.stringify({
+          agent: { omit_hostname: true, region: cdk.Aws.REGION },
+          // EMF records (TCP 25888) to CloudWatch Logs.
+          logs: { metrics_collected: { emf: {} } },
+          // The app's spans over OTLP, through the agent's OpenTelemetry section to X-Ray's OTLP
+          // endpoint (Transaction Search).
+          opentelemetry: { collect: { otlp: { http_endpoint: '0.0.0.0:4318', grpc_endpoint: '0.0.0.0:4317' } } },
+        }),
       },
     });
     agentConfigMap.node.addDependency(appNamespace);
@@ -332,7 +334,7 @@ export class EKSApplication extends Construct {
                   app: app,
                 },
                 annotations: {
-                  version: cdk.Fn.select(2, cdk.Fn.split('/', cdk.Aws.STACK_ID)), // Using stack ID fragment as nonce
+                  'version': cdk.Fn.select(2, cdk.Fn.split('/', cdk.Aws.STACK_ID)), // Using stack ID fragment as nonce
                   'multi-az-workshop/istio-proxy': props.istioProxyVersion,
                 },
               },
@@ -415,10 +417,6 @@ export class EKSApplication extends Construct {
                     ports: [
                       {
                         containerPort: 25888, // cloudwatch agent
-                        protocol: 'TCP',
-                      },
-                      {
-                        containerPort: 2000, // xray
                         protocol: 'TCP',
                       },
                       {

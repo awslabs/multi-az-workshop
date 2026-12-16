@@ -14,15 +14,6 @@ const project = new CreWorkshopStudio({
   constructModules: [CreModule.ECR_IMPORT],
   // Delete the stacks again after each deploy from main that succeeded: nothing stays up to age into security findings.
   teardownAfterDeploy: true,
-  // The build runs the .NET build and tests: dotnet before the PR build and the deploy's build job.
-  buildSetup: {
-    github: [{
-      name: 'Install dotnet',
-      // Its version: build/versions.json SETUP_DOTNET (the step is written pinned to that commit).
-      uses: 'actions/setup-dotnet',
-      with: { 'dotnet-version': '10.0' },
-    }],
-  },
   devDeps: [
     '@cdklabs/multi-az-observability@0.0.1-alpha.60',
     '@aws-cdk/lambda-layer-kubectl-v37@^2.0.0',
@@ -31,13 +22,6 @@ const project = new CreWorkshopStudio({
   additionalGitignore: [
     // Local-only facilitator notes (not part of the published workshop)
     'FACILITATOR_GUIDE.md',
-    // .NET build and test output
-    'src/app/bin',
-    'src/app/obj',
-    'src/app/output/',
-    'test/app/bin',
-    'test/app/TestResults',
-    'test/app/obj',
     // Rust build output (the cargo workspace)
     '/target/',
   ],

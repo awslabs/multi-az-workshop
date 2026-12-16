@@ -35,10 +35,6 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: yarn install --no-immutable
-      - name: Install dotnet
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
-        with:
-          dotnet-version: "10.0"
       - name: build
         run: yarn projen build
       - name: Find mutations

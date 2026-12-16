@@ -16,13 +16,15 @@ send the same ones.
   order, metadata, dimension sets, metrics, JSON types; no identifiers). `cargo test -p contract`
   checks the golden files against it, so a fake that differs from AWS fails there.
 
-## Checking the Rust app against them
+## Checking the app against them
+
+From the repository root, with podman:
 
 ```sh
 cargo run -p contract -- verify
 ```
 
-builds the Rust app's images (`src/app/rust/Dockerfile`, normal and `--features fail`), runs them
+builds the app's images (`src/app/rust/Dockerfile`, normal and `--features fail`), runs them
 through the same scenarios, stops each with SIGTERM (its shutdown must send the queued records
 and spans), and compares the result with the golden files. Every difference fails it, except the
 intended ones `src/verify.rs` lists and applies to the C# side first:
@@ -37,23 +39,21 @@ intended ones `src/verify.rs` lists and applies to the C# side first:
 - IMDS read differently at startup, and never while serving (checked);
 - spans exported to the agent's OTLP receiver (checked: at least one export per scenario).
 
-## Recording them again
+## Where the golden files came from
 
-From the repository root, with podman and the .NET SDK:
+`contract capture` recorded them from the C# app at commit `5efdf55` (`git show 5efdf55:test/contract/src/capture.rs`),
+before the C# app was removed. They are the fixed reference now: nothing records them again, and
+a change to the contract is a change to these files or to the differences `verify.rs` allows,
+reviewed like code.
 
-```sh
-cargo run -p contract -- capture            # writes test/contract/golden/
-cargo run -p contract -- capture --out /tmp/g  # somewhere else, to diff
-```
-
-It builds the app's image as `src/cdk/build-assets.ts` does, then runs it in a podman pod with:
+The pod `verify` runs the app in:
 
 - a fake IMDS on 169.254.169.254 (the pod's loopback holds that address, added by a NET_ADMIN
   container) answering for one instance in us-east-2b (`use2-az2`);
-- a fake CloudWatch agent EMF endpoint on 127.0.0.1:25888;
+- a fake CloudWatch agent: EMF on 127.0.0.1:25888, OTLP/HTTP on 127.0.0.1:4318;
 - a fake Secrets Manager on 127.0.0.1:4566 (`AWS_ENDPOINT_URL_SECRETS_MANAGER`);
-- a real Postgres.
+- a real Postgres serving TLS with a test certificate authority (`DB_CA_BUNDLE`).
 
 The app gets the environment its platform gives it: on EC2 what `src/app/docker/docker-compose.yml`
 passes, on EKS what the pod spec in `src/cdk/lib/constructs/eks-application.ts` passes plus
-`KUBERNETES_SERVICE_HOST` and `HOSTNAME`. Two runs write identical files.
+`KUBERNETES_SERVICE_HOST` and `HOSTNAME`.
