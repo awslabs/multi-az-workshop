@@ -77,7 +77,7 @@ jobs:
         if: steps.release_check.outputs.release == 'true' && !(github.event_name == 'workflow_run')
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
-          dotnet-version: "9.0"
+          dotnet-version: "10.0"
       - name: Build
         id: build
         if: steps.release_check.outputs.release == 'true' && !(github.event_name == 'workflow_run')
