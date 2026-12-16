@@ -19,7 +19,6 @@ import { EnhancedApplicationLoadBalancer } from './constructs/enhanced-load-bala
 import { NestedStackWithSource } from './constructs/nested-stack-with-source';
 import { assetFiles } from './asset-files';
 import { ApplicationRecoveryControllerStack } from './nested-stacks/application-recovery-controller-stack';
-import { AZTaggerStack } from './nested-stacks/az-tagger-stack';
 import { CodeDeployApplicationStack } from './nested-stacks/code-deploy-application-stack';
 import { DatabaseStack } from './nested-stacks/database-stack';
 import { EC2FleetStack } from './nested-stacks/ec2-fleet-stack';
@@ -62,7 +61,6 @@ export class MultiAZWorkshopStack extends CreStack {
   private ec2Stack: EC2FleetStack;
   private eksStack: EKSStack;
   private codeDeployStack: CodeDeployApplicationStack;
-  private azTaggerStack: AZTaggerStack;
   private faultInjectionStack: FaultInjectionStack;
   private loadBalancer: EnhancedApplicationLoadBalancer;
 
@@ -115,9 +113,6 @@ export class MultiAZWorkshopStack extends CreStack {
       availabilityZoneMap[x] = azId;
       return azId;
     });
-
-    // Create AZ Tagger Stack
-    this.azTaggerStack = new AZTaggerStack(this, 'az-tagger', {});
 
     // Create Network Stack
     this.networkStack = new IpV6NetworkStack(this, 'network', {
@@ -177,8 +172,6 @@ export class MultiAZWorkshopStack extends CreStack {
       assetsBucketPrefix: this.assetsBucketPrefix.valueAsString,
     });
 
-    this.ec2Stack.node.addDependency(this.azTaggerStack);
-
     // Create EKS Stack
     this.eksStack = new EKSStack(this, 'eks', {
       cpuArch: this.arch,
@@ -193,7 +186,6 @@ export class MultiAZWorkshopStack extends CreStack {
       versions,
     });
 
-    this.eksStack.node.addDependency(this.azTaggerStack);
     this.eksStack.node.addDependency(frontEndLogGroup);
 
     // Create target groups array
@@ -358,10 +350,9 @@ export class MultiAZWorkshopStack extends CreStack {
       packetLossPercent: 30,
     });
 
-    // Create SSM Random Fault Stack
+    // Create the SSM document that starts a latency experiment
     new SSMRandomFaultStack(this, 'ssm-random-fault', {
       latencyExperiments: this.faultInjectionStack.latencyExperiments,
-      packetLossExperiments: this.faultInjectionStack.packetLossExperiments,
     });
 
     // Create Log Query Stack

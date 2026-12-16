@@ -17,16 +17,11 @@ export interface SSMRandomFaultStackProps extends cdk.NestedStackProps {
    * Array of latency experiment templates
    */
   readonly latencyExperiments: fis.CfnExperimentTemplate[];
-
-  /**
-   * Array of packet loss experiment templates
-   */
-  readonly packetLossExperiments: fis.CfnExperimentTemplate[];
 }
 
 /**
- * Nested stack that creates SSM automation documents for randomly triggering
- * fault injection experiments
+ * Nested stack that creates the SSM automation document participants run to start a
+ * latency experiment in a random AZ (addLatency, Labs 2 and 3)
  */
 export class SSMRandomFaultStack extends NestedStackWithSource {
   constructor(scope: cdk.Stack, id: string, props: SSMRandomFaultStackProps) {
@@ -45,23 +40,8 @@ export class SSMRandomFaultStack extends NestedStackWithSource {
                 id: exp.ref,
               }),
             ),
-            ...props.packetLossExperiments.map((exp) =>
-              cdk.Fn.sub('arn:${AWS::Partition}:fis:${AWS::Region}:${AWS::AccountId}:experiment-template/${id}', {
-                id: exp.ref,
-              }),
-            ),
             cdk.Fn.sub('arn:${AWS::Partition}:fis:${AWS::Region}:${AWS::AccountId}:experiment/*'),
           ],
-        }),
-        new iam.PolicyStatement({
-          actions: [
-            'codedeploy:CreateDeployment',
-            'codedeploy:GetApplicationRevision',
-            'codedeploy:GetDeploymentConfig',
-            'codedeploy:RegisterApplicationRevision',
-          ],
-          effect: iam.Effect.ALLOW,
-          resources: ['*'],
         }),
       ],
     });
@@ -73,58 +53,8 @@ export class SSMRandomFaultStack extends NestedStackWithSource {
       managedPolicies: [fisManagedPolicy],
     });
 
-    // Read the Python scripts from the configs directory
-    const faultInjectorScript = fs.readFileSync(path.join(process.cwd(), 'src', 'cdk', 'configs', 'fault-injector.py'), 'utf8');
+    // Read the Python script from the configs directory
     const latencyExperimentScript = fs.readFileSync(path.join(process.cwd(), 'src', 'cdk', 'configs', 'start-latency-experiment.py'), 'utf8');
-    const packetLossExperimentScript = fs.readFileSync(path.join(process.cwd(), 'src', 'cdk', 'configs', 'start-packet-loss-experiment.py'), 'utf8');
-
-    // Create SSM document for random fault selection
-    new ssm.CfnDocument(this, 'randomFaultSelect', {
-      documentType: 'Automation',
-      documentFormat: 'YAML',
-      content: {
-        schemaVersion: '0.3',
-        assumeRole: role.roleArn,
-        parameters: {
-          LatencyExperiments: {
-            type: 'StringList',
-            minItems: 1,
-            description: '(Required) The latency experiment templates to choose from',
-            default: props.latencyExperiments.map((exp) => exp.ref),
-          },
-          PacketLossExperiments: {
-            type: 'StringList',
-            minItems: 1,
-            description: '(Required) The latency experiment templates to choose from',
-            default: props.packetLossExperiments.map((exp) => exp.ref),
-          },
-        },
-        mainSteps: [
-          {
-            name: 'StartExperiment',
-            action: 'aws:executeScript',
-            inputs: {
-              Runtime: 'python3.11',
-              Handler: 'handler',
-              InputPayload: {
-                LatencyExperiments: '{{LatencyExperiments}}',
-                PacketLossExperiments: '{{PacketLossExperiments}}',
-              },
-              Script: faultInjectorScript,
-            },
-            outputs: [
-              {
-                Name: 'Result',
-                Selector: '$.Payload',
-                Type: 'String',
-              },
-            ],
-            isEnd: true,
-          },
-        ],
-        outputs: ['StartExperiment.Result'],
-      },
-    });
 
     // Create SSM document for inducing latency
     new ssm.CfnDocument(this, 'addLatency', {
@@ -152,47 +82,6 @@ export class SSMRandomFaultStack extends NestedStackWithSource {
                 LatencyExperiments: '{{LatencyExperiments}}',
               },
               Script: latencyExperimentScript,
-            },
-            outputs: [
-              {
-                Name: 'Result',
-                Selector: '$.Payload',
-                Type: 'String',
-              },
-            ],
-            isEnd: true,
-          },
-        ],
-        outputs: ['StartExperiment.Result'],
-      },
-    });
-
-    // Create SSM document for adding packet loss
-    new ssm.CfnDocument(this, 'addPacketLoss', {
-      documentType: 'Automation',
-      documentFormat: 'YAML',
-      content: {
-        schemaVersion: '0.3',
-        assumeRole: role.roleArn,
-        parameters: {
-          PacketLossExperiments: {
-            type: 'StringList',
-            minItems: 1,
-            description: '(Required) The latency experiment templates to choose from',
-            default: props.packetLossExperiments.map((exp) => exp.ref),
-          },
-        },
-        mainSteps: [
-          {
-            name: 'StartExperiment',
-            action: 'aws:executeScript',
-            inputs: {
-              Runtime: 'python3.11',
-              Handler: 'handler',
-              InputPayload: {
-                PacketLossExperiments: '{{PacketLossExperiments}}',
-              },
-              Script: packetLossExperimentScript,
             },
             outputs: [
               {
