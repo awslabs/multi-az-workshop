@@ -1,0 +1,12 @@
+[package]
+name = "emf"
+version = "0.1.0"
+description = "CloudWatch embedded metric format (EMF): build records, send them to the CloudWatch agent or stdout"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"

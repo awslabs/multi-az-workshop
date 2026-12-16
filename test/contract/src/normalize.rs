@@ -20,15 +20,13 @@ fn number_placeholder(n: &serde_json::Number) -> Value {
 
 fn is_uuid(s: &str) -> bool {
     let parts: Vec<&str> = s.split('-').collect();
-    parts.len() == 5
-        && [8, 4, 4, 4, 12].iter().zip(&parts).all(|(len, p)| p.len() == *len && p.chars().all(|c| c.is_ascii_hexdigit()))
+    parts.len() == 5 && [8, 4, 4, 4, 12].iter().zip(&parts).all(|(len, p)| p.len() == *len && p.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 /// A W3C traceparent (`00-<32 hex>-<16 hex>-<2 hex>`), what ASP.NET reports as `Activity.Id`.
 fn is_traceparent(s: &str) -> bool {
     let parts: Vec<&str> = s.split('-').collect();
-    parts.len() == 4
-        && [2, 32, 16, 2].iter().zip(&parts).all(|(len, p)| p.len() == *len && p.chars().all(|c| c.is_ascii_hexdigit()))
+    parts.len() == 4 && [2, 32, 16, 2].iter().zip(&parts).all(|(len, p)| p.len() == *len && p.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 /// `yyyy-MM-ddTHH:mm:ss.ffffZ` (the cache worker's format), except the zero value .NET writes for
@@ -104,7 +102,12 @@ pub fn body(value: &Value) -> Value {
         }
         Value::Object(map) if map.contains_key("ClassName") && map.contains_key("Message") => Value::Object(
             map.iter()
-                .map(|(k, v)| (k.clone(), if EXCEPTION_DETAIL.contains(&k.as_str()) && !v.is_null() { Value::String(format!("<{k}>")) } else { body(v) }))
+                .map(|(k, v)| {
+                    (
+                        k.clone(),
+                        if EXCEPTION_DETAIL.contains(&k.as_str()) && !v.is_null() { Value::String(format!("<{k}>")) } else { body(v) },
+                    )
+                })
                 .collect(),
         ),
         Value::String(s) => match serde_json::from_str::<Value>(s) {
@@ -170,7 +173,10 @@ mod tests {
 
     #[test]
     fn body_replaces_the_table_list() {
-        assert_eq!(body(&json!({"statusCode": 200, "tables": ["pg_type", "pg_class"]})), json!({"statusCode": 200, "tables": "<array of strings>"}));
+        assert_eq!(
+            body(&json!({"statusCode": 200, "tables": ["pg_type", "pg_class"]})),
+            json!({"statusCode": 200, "tables": "<array of strings>"})
+        );
     }
 
     #[test]
