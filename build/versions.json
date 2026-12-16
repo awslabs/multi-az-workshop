@@ -8,7 +8,7 @@
   "VPC_CNI": {
     "kind": "eks-addon",
     "addon": "vpc-cni",
-    "version": "v1.23.3-eksbuild.3",
+    "version": "v1.23.4-eksbuild.1",
     "update": "minor"
   },
   "KUBE_PROXY": {
@@ -38,29 +38,29 @@
   "EC2_AMI_ARM64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
-    "version": "al2023-ami-2023.12.20261211.0-kernel-6.18-arm64",
+    "version": "al2023-ami-2023.12.20261215.0-kernel-6.18-arm64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-03e151cbb15898aa9",
-      "ap-southeast-2": "ami-05c623bbc56b6c273",
-      "eu-west-1": "ami-07aef4abe9f680621",
-      "us-east-1": "ami-0a4f5cb3e01fbae04",
-      "us-east-2": "ami-0f0519741c4bc3fa9",
-      "us-west-2": "ami-04ad3697fd1373ba8"
+      "ap-southeast-1": "ami-08d095d3ced60406f",
+      "ap-southeast-2": "ami-0a738b78948e7599e",
+      "eu-west-1": "ami-04f154526498793da",
+      "us-east-1": "ami-035f6f1bb065869cb",
+      "us-east-2": "ami-0c0c2a77e03a4ecef",
+      "us-west-2": "ami-04e1b79490ab9d4dd"
     }
   },
   "EC2_AMI_X86_64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64",
-    "version": "al2023-ami-2023.12.20261211.0-kernel-6.18-x86_64",
+    "version": "al2023-ami-2023.12.20261215.0-kernel-6.18-x86_64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-0e7a84b41899dd92c",
-      "ap-southeast-2": "ami-0956c0e8f810294ef",
-      "eu-west-1": "ami-01db53dbb83e0ca28",
-      "us-east-1": "ami-077b05da33b42e8ba",
-      "us-east-2": "ami-0e46f1bab509edbe1",
-      "us-west-2": "ami-0a2eca9ccbfc264a8"
+      "ap-southeast-1": "ami-04ac4f4fe22d6bce4",
+      "ap-southeast-2": "ami-038d9ed45b4acbc36",
+      "eu-west-1": "ami-04e29ceb8f0a9c307",
+      "us-east-1": "ami-0b371e9137cb26847",
+      "us-east-2": "ami-0bb3490d9a4868f22",
+      "us-west-2": "ami-0d8b9c31ac1c908f3"
     }
   },
   "KUBECTL": {
