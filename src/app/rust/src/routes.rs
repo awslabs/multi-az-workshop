@@ -24,6 +24,8 @@ use crate::{NAMESPACE, cache::Cache, environment::Environment, telemetry::Reques
 pub struct AppState {
     pub env: Arc<Environment>,
     pub cache: Cache,
+    /// The database's TLS client (the RDS certificate authorities).
+    pub tls: Arc<rustls::ClientConfig>,
 }
 
 /// The routes, wrapped in the EMF layer (so unmatched requests get a record too).
@@ -101,7 +103,7 @@ async fn ride(State(state): State<AppState>, metrics: Metrics, trace: Option<Ext
     };
     // As the C# app measured it: the connection and the query.
     let started = std::time::Instant::now();
-    match database.table_names().await {
+    match database.table_names(&state.tls).await {
         Ok(tables) => {
             let ms = started.elapsed().as_secs_f64() * 1000.0;
             metrics.with(|m| {
@@ -248,7 +250,7 @@ mod tests {
         let emf = Emf::with_test_sink(config, Arc::new(sink.clone())).unwrap();
         let cache = Cache::default();
         *cache.write().unwrap() = database;
-        router(AppState { env: env(), cache }, emf)
+        router(AppState { env: env(), cache, tls: crate::database::tests::test_tls() }, emf)
     }
 
     async fn send(app: Router, method: &str, path: &str) -> (http::response::Parts, Value) {

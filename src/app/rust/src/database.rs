@@ -6,11 +6,8 @@
 use std::{sync::Arc, time::Duration};
 
 use anyhow::Context;
-use rustls::{
-    DigitallySignedStruct, SignatureScheme,
-    client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
-    pki_types::{CertificateDer, ServerName, UnixTime},
-};
+use anyhow::bail;
+use rustls::pki_types::{CertificateDer, pem::PemObject};
 use serde::Deserialize;
 use tokio_postgres::config::SslMode;
 
@@ -56,8 +53,9 @@ impl Database {
         serde_json::from_str(secret).context("the secret isn't the database's (host, port, username, password, dbname)")
     }
 
-    /// `SELECT tablename FROM pg_tables` on a new connection (the C# app opened one per request).
-    pub async fn table_names(&self) -> anyhow::Result<Vec<String>> {
+    /// `SELECT tablename FROM pg_tables` on a new connection (the C# app opened one per request),
+    /// over TLS with the server's certificate verified (`tls`).
+    pub async fn table_names(&self, tls: &Arc<rustls::ClientConfig>) -> anyhow::Result<Vec<String>> {
         let mut config = tokio_postgres::Config::new();
         config
             .host(&self.host)
@@ -66,9 +64,10 @@ impl Database {
             .password(&self.password)
             .dbname(&self.dbname)
             .connect_timeout(CONNECT_TIMEOUT)
-            // Npgsql's default, as the C# app had it: TLS when the server offers it.
-            .ssl_mode(SslMode::Prefer);
-        let tls = tokio_postgres_rustls::MakeRustlsConnect::new(tls_config());
+            // TLS or no connection (the C# app's Npgsql default, Prefer, fell back to plain text
+            // and trusted any certificate).
+            .ssl_mode(SslMode::Require);
+        let tls = tokio_postgres_rustls::MakeRustlsConnect::new(rustls::ClientConfig::clone(tls));
         let query = async {
             let (client, connection) =
                 config.connect(tls).await.with_context(|| format!("Failed to connect to {}:{}", self.host, self.port))?;
@@ -82,59 +81,53 @@ impl Database {
     }
 }
 
-/// Encrypts without verifying the server's certificate: Npgsql's `Prefer`, what the C# app did
-/// (the RDS certificate authority isn't in a public trust store).
-fn tls_config() -> rustls::ClientConfig {
+/// Where the image keeps the RDS certificate authorities (`src/app/rust/Dockerfile` downloads
+/// AWS's global bundle at build time); `DB_CA_BUNDLE` points elsewhere (tests).
+pub const DEFAULT_CA_BUNDLE: &str = "/etc/ssl/certs/rds-global-bundle.pem";
+
+/// The TLS client the database connections use: only the certificate authorities in `bundle`
+/// (PEM) are trusted, and the server's name is checked against the secret's host.
+pub fn tls_config(bundle: &[u8]) -> anyhow::Result<Arc<rustls::ClientConfig>> {
+    let mut roots = rustls::RootCertStore::empty();
+    for cert in CertificateDer::pem_slice_iter(bundle) {
+        roots.add(cert.context("a certificate in the bundle isn't valid PEM")?).context("a certificate in the bundle was refused")?;
+    }
+    if roots.is_empty() {
+        bail!("the bundle holds no certificate");
+    }
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    rustls::ClientConfig::builder_with_provider(provider.clone())
-        .with_safe_default_protocol_versions()
-        .expect("aws-lc-rs supports the default TLS versions")
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(AcceptAnyCertificate(provider)))
-        .with_no_client_auth()
-}
-
-#[derive(Debug)]
-struct AcceptAnyCertificate(Arc<rustls::crypto::CryptoProvider>);
-
-impl ServerCertVerifier for AcceptAnyCertificate {
-    fn verify_server_cert(
-        &self,
-        _: &CertificateDer<'_>,
-        _: &[CertificateDer<'_>],
-        _: &ServerName<'_>,
-        _: &[u8],
-        _: UnixTime,
-    ) -> Result<ServerCertVerified, rustls::Error> {
-        Ok(ServerCertVerified::assertion())
-    }
-
-    fn verify_tls12_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls12_signature(message, cert, dss, &self.0.signature_verification_algorithms)
-    }
-
-    fn verify_tls13_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.0.signature_verification_algorithms)
-    }
-
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.0.signature_verification_algorithms.supported_schemes()
-    }
+    Ok(Arc::new(
+        rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .context("TLS versions")?
+            .with_root_certificates(roots)
+            .with_no_client_auth(),
+    ))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// A CA that signs nothing, as a bundle.
+    pub(crate) fn test_tls() -> Arc<rustls::ClientConfig> {
+        let ca = rcgen::generate_simple_self_signed(vec!["contract-ca".into()]).unwrap();
+        tls_config(ca.cert.pem().as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn a_bundle_without_certificates_is_refused() {
+        assert!(tls_config(b"").is_err());
+        assert!(tls_config(b"not a certificate").is_err());
+    }
+
+    #[test]
+    fn the_rds_global_bundle_shape_loads() {
+        // Two CAs back to back, as AWS's bundle concatenates them.
+        let a = rcgen::generate_simple_self_signed(vec!["a".into()]).unwrap().cert.pem();
+        let b = rcgen::generate_simple_self_signed(vec!["b".into()]).unwrap().cert.pem();
+        assert!(tls_config(format!("{a}{b}").as_bytes()).is_ok());
+    }
 
     #[test]
     fn reads_the_rds_secret_with_a_numeric_or_text_port() {
@@ -155,7 +148,7 @@ mod tests {
     async fn an_unreachable_database_fails_with_its_address() {
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let db = Database { host: "127.0.0.1".into(), port, username: "u".into(), password: "p".into(), dbname: "d".into() };
-        let error = db.table_names().await.unwrap_err();
+        let error = db.table_names(&test_tls()).await.unwrap_err();
         assert!(format!("{error:#}").starts_with(&format!("Failed to connect to 127.0.0.1:{port}")), "{error:#}");
     }
 }

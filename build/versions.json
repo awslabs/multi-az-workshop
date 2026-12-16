@@ -100,7 +100,7 @@
   "ALPINE": {
     "kind": "container-image",
     "image": "public.ecr.aws/docker/library/alpine",
-    "version": "3.25.0",
+    "version": "3.25.1",
     "update": "minor",
     "note": "the app image's base (build/dockerfile)"
   },
