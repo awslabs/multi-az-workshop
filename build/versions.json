@@ -94,8 +94,9 @@
   "POSTGRES": {
     "kind": "rds-engine",
     "engine": "aurora-postgresql",
-    "version": "16.15",
-    "update": "minor"
+    "version": "17.7",
+    "update": "none",
+    "note": "Aurora PostgreSQL 17's long-term support (LTS) minor: standard support to 2030-02-28 (Aurora PostgreSQL release calendar). LTS minors are chosen, not the newest: move to the next major's LTS by hand"
   },
   "ALPINE": {
     "kind": "container-image",
