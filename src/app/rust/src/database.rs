@@ -34,6 +34,27 @@ impl std::fmt::Debug for Database {
     }
 }
 
+/// Replaces each occurrence of `word` not inside a longer identifier (`postgres` in
+/// `tokio_postgres` or `postgresql` stays).
+fn replace_whole(text: &str, word: &str, with: &str) -> String {
+    let is_ident = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(word) {
+        let before = rest[..at].chars().next_back();
+        let after = rest[at + word.len()..].chars().next();
+        out.push_str(&rest[..at]);
+        if before.is_some_and(is_ident) || after.is_some_and(is_ident) {
+            out.push_str(word);
+        } else {
+            out.push_str(with);
+        }
+        rest = &rest[at + word.len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// RDS writes the port as a number; a hand-made secret may hold a string.
 fn port<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
     #[derive(Deserialize)]
@@ -49,8 +70,30 @@ fn port<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
 }
 
 impl Database {
+    /// The secret's fields. A malformed secret's error says where, never what: serde's message
+    /// can quote a value (a numeric password), so only its category and position are kept.
     pub fn from_secret(secret: &str) -> anyhow::Result<Self> {
-        serde_json::from_str(secret).context("the secret isn't the database's (host, port, username, password, dbname)")
+        serde_json::from_str(secret).map_err(|e| {
+            anyhow::anyhow!(
+                "the secret isn't the database's (host, port, username, password, dbname): {:?} error at line {} column {}",
+                e.classify(),
+                e.line(),
+                e.column()
+            )
+        })
+    }
+
+    /// `text` with the username and password replaced: an error from the server can name the user
+    /// (`password authentication failed for user "..."`); the host and port may stay.
+    pub fn redact(&self, text: &str) -> String {
+        let mut out = text.to_string();
+        // The longer first, so a password containing the username is replaced whole.
+        let mut secrets = [self.password.as_str(), self.username.as_str()];
+        secrets.sort_by_key(|s| std::cmp::Reverse(s.len()));
+        for secret in secrets.into_iter().filter(|s| !s.is_empty()) {
+            out = replace_whole(&out, secret, "<redacted>");
+        }
+        out
     }
 
     /// `SELECT tablename FROM pg_tables` on a new connection (the C# app opened one per request),
@@ -136,6 +179,28 @@ pub(crate) mod tests {
         let text = r#"{"host":"db","port":"5433","username":"u","password":"p","dbname":"d"}"#;
         assert_eq!(Database::from_secret(text).unwrap().port, 5433);
         assert!(Database::from_secret(r#"{"host":"db"}"#).is_err());
+    }
+
+    #[test]
+    fn a_malformed_secrets_error_never_quotes_its_values() {
+        let error = Database::from_secret(r#"{"host":"db","port":5432,"username":"u","password":123456789,"dbname":"d"}"#).unwrap_err();
+        assert!(!format!("{error:#}").contains("123456789"), "{error:#}");
+    }
+
+    #[test]
+    fn redacts_the_username_and_password_but_keeps_the_host() {
+        let db = Database {
+            host: "db.cluster-x.us-east-2.rds.amazonaws.com".into(),
+            port: 5432,
+            username: "postgres".into(),
+            password: "s3cret-postgres".into(),
+            dbname: "d".into(),
+        };
+        let text = "Failed to connect to db.cluster-x.us-east-2.rds.amazonaws.com:5432: db error: FATAL: password authentication failed for user \"postgres\" (s3cret-postgres) in tokio_postgres";
+        assert_eq!(
+            db.redact(text),
+            "Failed to connect to db.cluster-x.us-east-2.rds.amazonaws.com:5432: db error: FATAL: password authentication failed for user \"<redacted>\" (<redacted>) in tokio_postgres"
+        );
     }
 
     #[test]
