@@ -71,7 +71,7 @@
   "DOCKER_COMPOSE": {
     "kind": "github-release",
     "repo": "docker/compose",
-    "version": "2.40.3",
+    "version": "5.8.1",
     "update": "minor",
     "note": "the EC2 fleet's docker compose plugin (docker-compose-linux-aarch64)"
   },
