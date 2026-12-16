@@ -1,0 +1,10 @@
+# The only image built from the repository root is the web app's (src/app/rust/Dockerfile): its
+# context is the cargo workspace, nothing else.
+*
+!Cargo.toml
+!Cargo.lock
+!src/app/rust/
+!src/app/emf/
+!src/app/emf-axum/
+!src/app/emf-tracing/
+!test/contract/

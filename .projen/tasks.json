@@ -611,6 +611,9 @@
         },
         {
           "spawn": "test:app:integration"
+        },
+        {
+          "spawn": "test:rust"
         }
       ]
     },
@@ -641,6 +644,15 @@
       "steps": [
         {
           "exec": "dotnet test test/app --filter \"FullyQualifiedName!~Integration\" --configuration Release --logger \"console;verbosity=detailed\""
+        }
+      ]
+    },
+    "test:rust": {
+      "name": "test:rust",
+      "description": "Run the Rust workspace's tests in the pinned toolchain (the test stage of src/app/rust/Dockerfile)",
+      "steps": [
+        {
+          "exec": "ts-node -P tsconfig.json --prefer-ts-exts src/cdk/rust-image.ts test"
         }
       ]
     },

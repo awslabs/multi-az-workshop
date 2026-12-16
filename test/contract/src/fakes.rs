@@ -5,11 +5,12 @@
 //! app reaches them on the addresses it uses in AWS):
 //!
 //! - IMDS on 169.254.169.254:80 (IMDSv2: a PUT for the token, then GETs), every request logged;
-//! - the CloudWatch agent's EMF endpoint, TCP 127.0.0.1:25888, one record per line;
+//! - the CloudWatch agent's EMF endpoint, TCP 127.0.0.1:25888, one record per line, and its
+//!   OTLP/HTTP receiver on 127.0.0.1:4318 (export requests counted);
 //! - Secrets Manager's GetSecretValue on 127.0.0.1:4566 (the app's SDK is pointed there by
 //!   `AWS_ENDPOINT_URL_SECRETS_MANAGER`);
 //! - the control API on 0.0.0.0:9000, published to the laptop: `GET /emf`, `GET /imds`,
-//!   `POST /reset`, `PUT /secret` (the SecretString to return; an empty body: ResourceNotFound).
+//!   `GET /otlp`, `POST /reset`, `PUT /secret` (the SecretString to return; an empty body: ResourceNotFound).
 
 use std::sync::{Arc, Mutex};
 
@@ -34,6 +35,8 @@ const TOKEN: &str = "contract-imds-token";
 #[derive(Default)]
 struct Recorded {
     emf: Vec<Value>,
+    /// OTLP/HTTP export requests (`POST /v1/traces`) and their body sizes.
+    otlp: Vec<usize>,
     imds: Vec<String>,
     secret: Option<String>,
 }
@@ -53,12 +56,14 @@ async fn serve() -> anyhow::Result<()> {
     let control = Router::new()
         .route("/emf", get(|State(s): State<Shared>| async move { Json(s.lock().unwrap().emf.clone()) }))
         .route("/imds", get(|State(s): State<Shared>| async move { Json(s.lock().unwrap().imds.clone()) }))
+        .route("/otlp", get(|State(s): State<Shared>| async move { Json(s.lock().unwrap().otlp.clone()) }))
         .route(
             "/reset",
             post(|State(s): State<Shared>| async move {
                 let mut r = s.lock().unwrap();
                 r.emf.clear();
                 r.imds.clear();
+                r.otlp.clear();
                 StatusCode::NO_CONTENT
             }),
         )
@@ -75,12 +80,23 @@ async fn serve() -> anyhow::Result<()> {
     let secrets_listener = tokio::net::TcpListener::bind("127.0.0.1:4566").await?;
     let control_listener = tokio::net::TcpListener::bind("0.0.0.0:9000").await?;
     let emf_listener = tokio::net::TcpListener::bind("127.0.0.1:25888").await?;
+    // The CloudWatch agent's OTLP/HTTP receiver.
+    let otlp_state = state.clone();
+    let otlp = Router::new().route(
+        "/v1/traces",
+        post(|body: Bytes| async move {
+            otlp_state.lock().unwrap().otlp.push(body.len());
+            StatusCode::OK
+        }),
+    );
+    let otlp_listener = tokio::net::TcpListener::bind("127.0.0.1:4318").await?;
     eprintln!("fakes: listening");
 
     tokio::try_join!(
         async { axum::serve(imds_listener, imds).await.map_err(anyhow::Error::from) },
         async { axum::serve(secrets_listener, secrets).await.map_err(anyhow::Error::from) },
         async { axum::serve(control_listener, control).await.map_err(anyhow::Error::from) },
+        async { axum::serve(otlp_listener, otlp).await.map_err(anyhow::Error::from) },
         emf_agent(emf_listener, state),
     )?;
     Ok(())
@@ -105,7 +121,9 @@ async fn imds(State(state): State<Shared>, method: Method, uri: Uri, headers: He
     let path = uri.path().to_string();
     state.lock().unwrap().imds.push(format!("{method} {path}"));
     if method == Method::PUT && path == "/latest/api/token" {
-        return TOKEN.into_response();
+        // Real IMDS echoes the TTL it granted (the Rust SDK refuses a token without it).
+        let ttl = headers.get("x-aws-ec2-metadata-token-ttl-seconds").and_then(|v| v.to_str().ok()).unwrap_or("21600").to_string();
+        return ([("x-aws-ec2-metadata-token-ttl-seconds", ttl)], TOKEN).into_response();
     }
     if headers.get("x-aws-ec2-metadata-token").and_then(|v| v.to_str().ok()) != Some(TOKEN) {
         return StatusCode::UNAUTHORIZED.into_response();

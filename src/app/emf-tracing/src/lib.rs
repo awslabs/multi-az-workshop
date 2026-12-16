@@ -18,7 +18,10 @@
 //! # Ok::<(), emf::Error>(())
 //! ```
 
-use std::fmt;
+use std::{
+    fmt,
+    sync::{Arc, RwLock},
+};
 
 use emf::Emf;
 use serde_json::{Map, Value};
@@ -33,12 +36,34 @@ use tracing_subscriber::{Layer, layer::Context, registry::LookupSpan};
 pub struct EmfLayer {
     emf: Emf,
     namespace: Option<String>,
-    properties: Vec<(String, Value)>,
+    properties: Properties,
+}
+
+/// The properties every record carries, settable after the layer is installed (a host id known
+/// only once the app has looked it up).
+#[derive(Clone, Default)]
+pub struct Properties(Arc<RwLock<Vec<(String, Value)>>>);
+
+impl Properties {
+    /// Sets `name` (replacing its value when it is already set).
+    pub fn set(&self, name: impl Into<String>, value: impl Into<Value>) {
+        let (name, value) = (name.into(), value.into());
+        let mut props = self.0.write().unwrap();
+        match props.iter_mut().find(|(n, _)| *n == name) {
+            Some(entry) => entry.1 = value,
+            None => props.push((name, value)),
+        }
+    }
 }
 
 impl EmfLayer {
     pub fn new(emf: Emf) -> Self {
-        Self { emf, namespace: None, properties: Vec::new() }
+        Self { emf, namespace: None, properties: Properties::default() }
+    }
+
+    /// The layer's properties, to set more once it is installed.
+    pub fn properties(&self) -> Properties {
+        self.properties.clone()
     }
 
     /// The namespace the records declare (they carry no metrics, so nothing is published there).
@@ -48,8 +73,8 @@ impl EmfLayer {
     }
 
     /// A property every record carries.
-    pub fn with_property(mut self, name: impl Into<String>, value: impl Into<Value>) -> Self {
-        self.properties.push((name.into(), value.into()));
+    pub fn with_property(self, name: impl Into<String>, value: impl Into<Value>) -> Self {
+        self.properties.set(name, value);
         self
     }
 }
@@ -122,7 +147,7 @@ where
         if let Some(namespace) = &self.namespace {
             let _ = logger.set_namespace(namespace.clone());
         }
-        for (name, value) in &self.properties {
+        for (name, value) in self.properties.0.read().unwrap().iter() {
             logger.put_property(name.clone(), value.clone());
         }
         let metadata = event.metadata();
@@ -173,8 +198,11 @@ mod tests {
     fn an_event_is_a_metric_less_emf_record_with_its_spans_fields() {
         let sink = MemorySink::new();
         let emf = Emf::with_test_sink(Config { namespace: Some("app".into()), ..Default::default() }, Arc::new(sink.clone())).unwrap();
-        let subscriber = tracing_subscriber::registry().with(EmfLayer::new(emf).with_property("HostId", "i-1"));
+        let layer = EmfLayer::new(emf).with_property("HostId", "unknown");
+        let properties = layer.properties();
+        let subscriber = tracing_subscriber::registry().with(layer);
         tracing::subscriber::with_default(subscriber, || {
+            properties.set("HostId", "i-1");
             let span = tracing::info_span!("startup", phase = "environment");
             let _entered = span.enter();
             let error = Outer(std::io::Error::new(std::io::ErrorKind::TimedOut, "timed out"));

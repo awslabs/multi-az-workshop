@@ -92,6 +92,8 @@ pub struct RequestInfo {
     pub headers: HeaderMap,
     /// The peer, when the server was started with `into_make_service_with_connect_info`.
     pub remote_addr: Option<SocketAddr>,
+    /// What layers outside this one put in the request (a trace context, say).
+    pub extensions: http::Extensions,
 }
 
 impl RequestInfo {
@@ -191,6 +193,7 @@ where
             uri: request.uri().clone(),
             headers: request.headers().clone(),
             remote_addr: request.extensions().get::<ConnectInfo<SocketAddr>>().map(|c| c.0),
+            extensions: request.extensions().clone(),
         };
         (self.layer.before)(&info, &metrics);
         request.extensions_mut().insert(metrics.clone());

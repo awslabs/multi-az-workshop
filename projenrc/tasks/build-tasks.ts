@@ -33,7 +33,7 @@ function createDotnetTestTasks(project: AwsCdkTypeScriptApp): { unit: Task; inte
  *  - compile: every asset (src/cdk/build-assets.ts: the app's images and bundles, the charts and
  *    images for ECR, kubectl and docker compose), after pre-compile emptied assets/, before the
  *    synth that takes the images and charts as CDK assets;
- *  - test: the .NET tests, after jest and eslint.
+ *  - test: the .NET tests and the Rust workspace's tests (in the pinned builder image), after jest and eslint.
  * The guide's "on your own" download (assets/content.zip) is the release's zip, which publish puts there.
  */
 export function createBuildTasks(project: AwsCdkTypeScriptApp): void {
@@ -47,5 +47,11 @@ export function createBuildTasks(project: AwsCdkTypeScriptApp): void {
 
   project.testTask.spawn(unit);
   project.testTask.spawn(integration);
+
+  const testRust = project.addTask('test:rust', {
+    description: 'Run the Rust workspace\'s tests in the pinned toolchain (the test stage of src/app/rust/Dockerfile)',
+    exec: 'ts-node -P tsconfig.json --prefer-ts-exts src/cdk/rust-image.ts test',
+  });
+  project.testTask.spawn(testRust);
 
 }

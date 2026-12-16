@@ -1,7 +1,7 @@
 # The workshop's Rust code: one cargo workspace. CDK stays in TypeScript.
 [workspace]
 resolver = "3"
-members = ["src/app/emf", "src/app/emf-axum", "src/app/emf-tracing", "test/contract"]
+members = ["src/app/rust", "src/app/emf", "src/app/emf-axum", "src/app/emf-tracing", "test/contract"]
 
 [workspace.package]
 edition = "2024"

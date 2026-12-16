@@ -45,14 +45,32 @@ const CANARY_HEADERS: &[(&str, &str)] = &[
     ("X-Forwarded-For", "192.168.2.15"),
 ];
 
+/// Which implementation of the app to run.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum App {
+    /// The C# app (`src/app/*.csproj`), the golden files' source.
+    Dotnet,
+    /// The Rust app (`src/app/rust`), checked against the golden files.
+    Rust,
+}
+
+impl App {
+    fn tag(self, image: &str) -> String {
+        match self {
+            App::Dotnet => format!("localhost/{APP}:{image}"),
+            App::Rust => format!("localhost/{APP}:rust-{image}"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
-enum Platform {
+pub enum Platform {
     Ec2,
     Eks,
 }
 
 impl Platform {
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Platform::Ec2 => "ec2",
             Platform::Eks => "eks",
@@ -182,23 +200,35 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
     list
 }
 
-pub fn run(out: &Path) -> anyhow::Result<()> {
+/// Every scenario's result, by platform and scenario name.
+pub fn run(app: App) -> anyhow::Result<Vec<(Platform, &'static str, Value)>> {
     let fakes_binary = build_fakes()?;
-    build_app_images()?;
+    match app {
+        App::Dotnet => build_app_images()?,
+        App::Rust => build_rust_images()?,
+    }
     let result = start_pod(&fakes_binary).and_then(|_| {
+        let mut results = Vec::new();
         for platform in [Platform::Ec2, Platform::Eks] {
             for scenario in scenarios(platform) {
-                let golden = run_scenario(platform, &scenario)?;
-                let file = out.join(platform.name()).join(format!("{}.json", scenario.name));
-                std::fs::create_dir_all(file.parent().unwrap())?;
-                std::fs::write(&file, serde_json::to_string_pretty(&golden)? + "\n")?;
-                eprintln!("capture: wrote {}", file.display());
+                results.push((platform, scenario.name, run_scenario(app, platform, &scenario)?));
             }
         }
-        Ok(())
+        Ok(results)
     });
     let _ = podman(&["pod", "rm", "--force", POD]);
     result
+}
+
+/// Records the C# app's golden files under `out`.
+pub fn capture(out: &Path) -> anyhow::Result<()> {
+    for (platform, name, golden) in run(App::Dotnet)? {
+        let file = out.join(platform.name()).join(format!("{name}.json"));
+        std::fs::create_dir_all(file.parent().unwrap())?;
+        std::fs::write(&file, serde_json::to_string_pretty(&golden)? + "\n")?;
+        eprintln!("capture: wrote {}", file.display());
+    }
+    Ok(())
 }
 
 /// The fakes, built for the pod's Linux (musl, static) in a Rust container.
@@ -265,6 +295,35 @@ fn build_app_images() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The Rust app's image, normal and failing, from `src/app/rust/Dockerfile` (as the deploy builds it).
+fn build_rust_images() -> anyhow::Result<()> {
+    let versions: Value = serde_json::from_str(&std::fs::read_to_string("build/versions.json")?)?;
+    let image = |name: &str| -> anyhow::Result<String> {
+        let e = &versions[name];
+        Ok(format!("{}:{}", e["image"].as_str().context("image")?, e["version"].as_str().context("version")?))
+    };
+    let (builder, base) = (image("RUST_BUILDER")?, image("ALPINE")?);
+    for (tag, features) in [("normal", ""), ("fail", "fail")] {
+        podman(&[
+            "build",
+            "--platform",
+            "linux/arm64",
+            "--tag",
+            &App::Rust.tag(tag),
+            "--build-arg",
+            &format!("BUILDER={builder}"),
+            "--build-arg",
+            &format!("BASE={base}"),
+            "--build-arg",
+            &format!("FEATURES={features}"),
+            "--file",
+            "src/app/rust/Dockerfile",
+            ".",
+        ])?;
+    }
+    Ok(())
+}
+
 fn start_pod(fakes_binary: &Path) -> anyhow::Result<()> {
     let _ = podman(&["pod", "rm", "--force", POD]);
     podman(&[
@@ -299,7 +358,7 @@ fn start_pod(fakes_binary: &Path) -> anyhow::Result<()> {
     wait_for("the fakes", Duration::from_secs(30), || Ok(control("GET", "/emf", None).is_ok()))
 }
 
-fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value> {
+fn run_scenario(app: App, platform: Platform, scenario: &Scenario) -> anyhow::Result<Value> {
     eprintln!("capture: {} / {}", platform.name(), scenario.name);
     control("PUT", "/secret", Some(scenario.secret.body()))?;
     control("POST", "/reset", None)?;
@@ -309,14 +368,18 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
         args.push("-e".into());
         args.push(format!("{key}={value}"));
     }
-    args.push(format!("localhost/{APP}:{}", scenario.image));
+    args.push(app.tag(scenario.image));
     let _ = podman(&["rm", "--force", APP]);
     podman(&args.iter().map(String::as_str).collect::<Vec<_>>())?;
 
     let started = Instant::now();
     let result = (|| {
         // Ready: Kestrel is listening and the cache worker has made its first refresh.
-        wait_for("the app", Duration::from_secs(90), || Ok(podman_output(&["logs", APP])?.contains("Now listening on")))?;
+        // The C# app logs to the console, the Rust app as EMF.
+        wait_for("the app", Duration::from_secs(90), || {
+            Ok(podman_output(&["logs", APP])?.contains("Now listening on")
+                || emf_records()?.iter().any(|r| r["Message"] == "Now listening"))
+        })?;
         wait_for("the first cache refresh", Duration::from_secs(30), || Ok(!cache_refreshes()?.is_empty()))?;
         let startup_seconds = started.elapsed().as_secs_f64();
         let startup_imds = control("GET", "/imds", None)?;
@@ -346,7 +409,15 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
         let unmatched: Vec<Value> =
             emf.iter().filter(|r| r["RequestId"].is_null() && r["Operation"] != "CacheRefresh").map(normalize::emf_record).collect();
 
-        eprintln!("capture:   ready after {startup_seconds:.1} s");
+        // Stop it as the platform does (SIGTERM, then a grace period): the shutdown sends the
+        // records and spans still queued.
+        podman(&["stop", "--time", "15", APP])?;
+        let after_stop: Vec<Value> = emf_records()?;
+        let records_after_requests = after_stop.len();
+        let otlp_exports = control("GET", "/otlp", None)?.as_array().map(Vec::len).unwrap_or(0);
+        eprintln!(
+            "capture:   ready after {startup_seconds:.1} s; {otlp_exports} OTLP exports, {records_after_requests} EMF records by exit"
+        );
         Ok(json!({
             "platform": platform.name(),
             "scenario": scenario.name,
@@ -357,6 +428,7 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
             },
             "exchanges": exchanges,
             "imdsCallsDuringRequests": request_imds,
+            "otlpExports": otlp_exports,
             "otherEmfRecords": unmatched,
         }))
     })();
@@ -364,9 +436,12 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
     result
 }
 
+fn emf_records() -> anyhow::Result<Vec<Value>> {
+    Ok(serde_json::from_value(control("GET", "/emf", None)?)?)
+}
+
 fn cache_refreshes() -> anyhow::Result<Vec<Value>> {
-    let emf: Vec<Value> = serde_json::from_value(control("GET", "/emf", None)?)?;
-    Ok(emf.into_iter().filter(|r| r["Operation"] == "CacheRefresh").collect())
+    Ok(emf_records()?.into_iter().filter(|r| r["Operation"] == "CacheRefresh").collect())
 }
 
 /// One request: its description, its normalized response and the response's `X-RequestId`
@@ -446,6 +521,13 @@ fn wait_for(what: &str, limit: Duration, mut ready: impl FnMut() -> anyhow::Resu
     }
     if let Ok(logs) = podman_output(&["logs", APP]) {
         eprintln!("capture: the app's log:\n{logs}");
+    }
+    if let Ok(records) = emf_records() {
+        for r in records.iter().filter(|r| !r["Level"].is_null()).rev().take(20).collect::<Vec<_>>().into_iter().rev() {
+            let mut r = r.clone();
+            r.as_object_mut().map(|m| m.remove("_aws"));
+            eprintln!("capture: the app logged: {r}");
+        }
     }
     bail!("{what} wasn't ready after {} s", limit.as_secs())
 }
