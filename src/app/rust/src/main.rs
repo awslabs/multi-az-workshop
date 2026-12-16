@@ -5,7 +5,7 @@
 //! EMF record per request and per cache refresh, every log line as EMF, a trace per request.
 //!
 //! Startup, in order: logging (EMF, so a failure below is logged), the environment (IMDS once, or
-//! exit), the cache worker, tracing, the server. On SIGTERM or Ctrl-C: the server drains, then the
+//! exit), the database's certificate authorities (or exit), the cache worker, tracing, the server. On SIGTERM or Ctrl-C: the server drains, then the
 //! traces and the EMF records still queued are sent (within deadlines) and the process exits.
 
 mod cache;
@@ -89,6 +89,15 @@ async fn run(platform: environment::Platform, emf: &Emf, log_properties: &emf_tr
         log_properties.set(name, value.as_str());
     }
 
+    let bundle = env_var("DB_CA_BUNDLE").unwrap_or(database::DEFAULT_CA_BUNDLE.into());
+    let tls = match std::fs::read(&bundle).map_err(anyhow::Error::from).and_then(|pem| database::tls_config(&pem)) {
+        Ok(tls) => tls,
+        Err(error) => {
+            tracing::error!(bundle, error = format!("{error:#}"), "Can't load the database's certificate authorities: exiting");
+            return ExitCode::FAILURE;
+        }
+    };
+
     let mut sdk = aws_config::defaults(aws_config::BehaviorVersion::latest());
     if platform != environment::Platform::Local {
         sdk = sdk.region(aws_config::Region::new(env.region.clone()));
@@ -107,8 +116,8 @@ async fn run(platform: environment::Platform, emf: &Emf, log_properties: &emf_tr
             return ExitCode::FAILURE;
         }
     };
-    let app =
-        routes::router(routes::AppState { env: env.clone(), cache }, emf.clone()).layer(telemetry::TraceLayer::new(&tracer, env.clone()));
+    let app = routes::router(routes::AppState { env: env.clone(), cache, tls }, emf.clone())
+        .layer(telemetry::TraceLayer::new(&tracer, env.clone()));
 
     let address = SocketAddr::from((std::net::Ipv6Addr::UNSPECIFIED, PORT));
     let listener = match tokio::net::TcpListener::bind(address).await {

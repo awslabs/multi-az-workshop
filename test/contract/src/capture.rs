@@ -32,6 +32,10 @@ const RUST: &str = "public.ecr.aws/docker/library/rust:1-alpine";
 const DB_PASSWORD: &str = "contract";
 const SECRET_ID: &str = "contract-db-secret";
 const EKS_POD_NAME: &str = "multi-az-workshop-app-5f7d8c9b6-x7k2p";
+/// Where the test certificates are (written by `tls_files`, mounted read-only into the pod).
+const TLS_DIR: &str = "target/contract-tls";
+const TRUSTED_CA: &str = "/contract-tls/ca.crt";
+const UNTRUSTED_CA: &str = "/contract-tls/other-ca.crt";
 
 /// The headers the canary sends with every request (as the real records show them), plus the
 /// load balancer's.
@@ -142,6 +146,10 @@ const fn get(path: &'static str) -> Request {
 struct Scenario {
     name: &'static str,
     image: &'static str,
+    /// The certificate authority the app is told to trust for the database (`DB_CA_BUNDLE`).
+    ca: &'static str,
+    /// Only for the Rust app (the C# app trusted any certificate): no golden file.
+    rust_only: bool,
     secret: Secret,
     secret_id: Option<&'static str>,
     requests: Vec<Request>,
@@ -152,6 +160,8 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
         Scenario {
             name: "healthy",
             image: "normal",
+            ca: TRUSTED_CA,
+            rust_only: false,
             secret: Secret::Database { port: 5432 },
             secret_id: Some(SECRET_ID),
             requests: vec![
@@ -168,6 +178,8 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
         Scenario {
             name: "database-unreachable",
             image: "normal",
+            ca: TRUSTED_CA,
+            rust_only: false,
             secret: Secret::Database { port: 5439 },
             secret_id: Some(SECRET_ID),
             requests: vec![get("/ride")],
@@ -175,6 +187,8 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
         Scenario {
             name: "database-id-unset",
             image: "normal",
+            ca: TRUSTED_CA,
+            rust_only: false,
             secret: Secret::Database { port: 5432 },
             secret_id: None,
             requests: vec![get("/ride")],
@@ -182,16 +196,30 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
         Scenario {
             name: "database-id-unknown",
             image: "normal",
+            ca: TRUSTED_CA,
+            rust_only: false,
             secret: Secret::NotFound,
             secret_id: Some(SECRET_ID),
             requests: vec![get("/ride")],
         },
     ];
+    // The database's certificate from an authority the app doesn't trust: refused.
+    list.push(Scenario {
+        name: "database-certificate-untrusted",
+        image: "normal",
+        ca: UNTRUSTED_CA,
+        rust_only: true,
+        secret: Secret::Database { port: 5432 },
+        secret_id: Some(SECRET_ID),
+        requests: vec![get("/ride")],
+    });
     // Lab 7's failing deployment runs on the fleet only.
     if platform == Platform::Ec2 {
         list.push(Scenario {
             name: "failing-build",
             image: "fail",
+            ca: TRUSTED_CA,
+            rust_only: false,
             secret: Secret::Database { port: 5432 },
             secret_id: Some(SECRET_ID),
             requests: vec![get("/pay"), get("/home")],
@@ -210,7 +238,7 @@ pub fn run(app: App) -> anyhow::Result<Vec<(Platform, &'static str, Value)>> {
     let result = start_pod(&fakes_binary).and_then(|_| {
         let mut results = Vec::new();
         for platform in [Platform::Ec2, Platform::Eks] {
-            for scenario in scenarios(platform) {
+            for scenario in scenarios(platform).into_iter().filter(|s| app == App::Rust || !s.rust_only) {
                 results.push((platform, scenario.name, run_scenario(app, platform, &scenario)?));
             }
         }
@@ -324,7 +352,35 @@ fn build_rust_images() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// A certificate authority and the database's certificate (for 127.0.0.1, the secret's host)
+/// signed by it, and a second authority that signed nothing.
+fn tls_files() -> anyhow::Result<PathBuf> {
+    use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair, SanType};
+    let dir = PathBuf::from(TLS_DIR);
+    std::fs::create_dir_all(&dir)?;
+    let authority = |name: &str| -> anyhow::Result<(CertificateParams, KeyPair, String)> {
+        let mut params = CertificateParams::new(Vec::<String>::new())?;
+        params.distinguished_name.push(rcgen::DnType::CommonName, name);
+        params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        let key = KeyPair::generate()?;
+        let pem = params.self_signed(&key)?.pem();
+        Ok((params, key, pem))
+    };
+    let (ca_params, ca_key, ca_pem) = authority("contract database CA")?;
+    let (_, _, other_pem) = authority("contract untrusted CA")?;
+    let mut server = CertificateParams::new(Vec::<String>::new())?;
+    server.subject_alt_names = vec![SanType::IpAddress("127.0.0.1".parse()?)];
+    let server_key = KeyPair::generate()?;
+    let server_cert = server.signed_by(&server_key, &Issuer::new(ca_params, ca_key))?;
+    std::fs::write(dir.join("ca.crt"), ca_pem)?;
+    std::fs::write(dir.join("other-ca.crt"), other_pem)?;
+    std::fs::write(dir.join("server.crt"), server_cert.pem())?;
+    std::fs::write(dir.join("server.key"), server_key.serialize_pem())?;
+    Ok(dir.canonicalize()?)
+}
+
 fn start_pod(fakes_binary: &Path) -> anyhow::Result<()> {
+    let tls = tls_files()?;
     let _ = podman(&["pod", "rm", "--force", POD]);
     podman(&[
         "pod",
@@ -337,7 +393,26 @@ fn start_pod(fakes_binary: &Path) -> anyhow::Result<()> {
         &format!("127.0.0.1:{CONTROL_PORT}:9000"),
     ])?;
     podman(&["run", "--rm", "--pod", POD, "--cap-add", "NET_ADMIN", ALPINE, "ip", "addr", "add", "169.254.169.254/32", "dev", "lo"])?;
-    podman(&["run", "-d", "--pod", POD, "--name", "maz-contract-db", "-e", &format!("POSTGRES_PASSWORD={DB_PASSWORD}"), POSTGRES])?;
+    // Postgres with TLS (as Aurora offers it): its key must belong to the postgres user.
+    podman(&[
+        "run",
+        "-d",
+        "--pod",
+        POD,
+        "--name",
+        "maz-contract-db",
+        "-e",
+        &format!("POSTGRES_PASSWORD={DB_PASSWORD}"),
+        "-v",
+        &format!("{}:/contract-tls:ro", tls.display()),
+        "--entrypoint",
+        "sh",
+        POSTGRES,
+        "-c",
+        "install -o postgres -g postgres -m 600 /contract-tls/server.key /var/lib/postgresql/server.key \
+         && install -o postgres -g postgres -m 644 /contract-tls/server.crt /var/lib/postgresql/server.crt \
+         && exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/var/lib/postgresql/server.crt -c ssl_key_file=/var/lib/postgresql/server.key",
+    ])?;
     let binary = fakes_binary.canonicalize()?;
     podman(&[
         "run",
@@ -368,6 +443,8 @@ fn run_scenario(app: App, platform: Platform, scenario: &Scenario) -> anyhow::Re
         args.push("-e".into());
         args.push(format!("{key}={value}"));
     }
+    args.extend(["-e".into(), format!("DB_CA_BUNDLE={}", scenario.ca)]);
+    args.extend(["-v".into(), format!("{}:/contract-tls:ro", PathBuf::from(TLS_DIR).canonicalize()?.display())]);
     args.push(app.tag(scenario.image));
     let _ = podman(&["rm", "--force", APP]);
     podman(&args.iter().map(String::as_str).collect::<Vec<_>>())?;

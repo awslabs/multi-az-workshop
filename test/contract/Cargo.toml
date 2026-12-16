@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 anyhow = "1"
 axum = "0.8"
+rcgen = "0.14"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time", "sync"] }
