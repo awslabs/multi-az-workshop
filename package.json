@@ -53,8 +53,6 @@
     "synth:silent": "projen synth:silent",
     "teardown": "projen teardown",
     "test": "projen test",
-    "test:app:integration": "projen test:app:integration",
-    "test:app:unit": "projen test:app:unit",
     "test:rust": "projen test:rust",
     "test:update": "projen test:update",
     "test:watch": "projen test:watch",

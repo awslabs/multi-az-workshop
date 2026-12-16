@@ -13,7 +13,7 @@ use std::path::Path;
 use anyhow::bail;
 use serde_json::Value;
 
-use crate::capture::{self, App};
+use crate::capture;
 
 /// The intended differences, applied to the C# app's golden record before the comparison.
 fn expected(golden: &Value) -> Value {
@@ -157,7 +157,7 @@ fn untrusted_certificate(got: &Value) -> Vec<String> {
 
 pub fn run(golden_dir: &Path) -> anyhow::Result<()> {
     let mut failures = 0;
-    for (platform, name, got) in capture::run(App::Rust)? {
+    for (platform, name, got) in capture::run()? {
         if name == "database-certificate-untrusted" {
             let diffs = untrusted_certificate(&got);
             report(platform, name, &diffs, &mut failures);

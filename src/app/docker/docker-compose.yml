@@ -12,14 +12,12 @@ services:
       - "AWS_EMF_AGENT_ENDPOINT=tcp://cwagent:25888"
       - "AWS_EMF_LOG_STREAM_NAME=${AWS_EMF_LOG_STREAM_NAME}"
       - "DB_SECRET=${DB_SECRET}"
-      - "AWS_XRAY_DAEMON_ADDRESS=cwagent:2000"
+      # Traces: OTLP/HTTP to the agent, which sends them to X-Ray's OTLP endpoint (Transaction Search).
       - "OTEL_EXPORTER_OTLP_ENDPOINT=http://cwagent:4318"
-  # healthcheck:
-  #    test: curl --fail --location http://localhost:5000/health || exit 1
-  #    interval: 5s
-  #    timeout: 1s
-  #    retries: 5
-  #    start_period: 10s
+    # The agent first, so the app's first records and spans have somewhere to go (the app's EMF
+    # sink also waits and reconnects).
+    depends_on:
+      - cwagent
   cwagent:
     image: cloudwatch-agent/cloudwatch-agent:latest
     pull_policy: never
@@ -28,4 +26,6 @@ services:
     cpus: 0.25
     restart: always
     environment:
-      - "CW_CONFIG_CONTENT={\"logs\": {\"metrics_collected\": {\"emf\": { } } }, \"traces\": { \"traces_collected\": {\"xray\": {}, \"otlp\": {} }}}"
+      # EMF records (TCP 25888) to CloudWatch Logs; OTLP (4317, 4318, on every interface: the app is
+      # another container) through the agent's OpenTelemetry section to X-Ray.
+      - 'CW_CONFIG_CONTENT={"logs":{"metrics_collected":{"emf":{}}},"opentelemetry":{"collect":{"otlp":{"http_endpoint":"0.0.0.0:4318","grpc_endpoint":"0.0.0.0:4317"}}}}'

@@ -3,6 +3,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { CreVersions } from '@cre/constructs';
 import * as cdk from 'aws-cdk-lib';
 import * as autoscaling from 'aws-cdk-lib/aws-autoscaling';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
@@ -11,9 +12,8 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
-import { IVpcIpV6 } from '../constructs/vpc-ipv6-construct';
-import { CreVersions } from '@cre/constructs';
 import { assetFiles } from '../asset-files';
+import { IVpcIpV6 } from '../constructs/vpc-ipv6-construct';
 
 /**
  * Props for EC2 Fleet Stack
@@ -248,7 +248,7 @@ export class EC2FleetStack extends cdk.NestedStack {
             'ssm:GetDeployablePatchSnapshotForInstance',
             'ssm:GetDocument',
             'ssm:ListAssociations',
-            'ssm:ListInstanceAssociations',        
+            'ssm:ListInstanceAssociations',
             'ssm:PutInventory',
             'ssm:UpdateAssociationStatus',
             'ssm:UpdateInstanceAssociationStatus',
@@ -356,7 +356,7 @@ export class EC2FleetStack extends cdk.NestedStack {
       ],
       requireImdsv2: true,
       httpTokens: ec2.LaunchTemplateHttpTokens.REQUIRED,
-      role: role
+      role: role,
     });
 
     // Add tags to instances launched from this template
@@ -478,7 +478,7 @@ export class EC2FleetStack extends cdk.NestedStack {
               'verbose=true',
               'umask=022',
             ].join('\n'),
-            { mode: '000400', owner: 'root', group: 'root' }
+            { mode: '000400', owner: 'root', group: 'root' },
           ),
           ec2.InitFile.fromString(
             '/etc/cfn/hooks.d/amazon-cloudwatch-agent-auto-reloader.conf',
@@ -489,7 +489,7 @@ export class EC2FleetStack extends cdk.NestedStack {
               cdk.Fn.sub(`action=/opt/aws/bin/cfn-init --verbose --stack \${AWS::StackId} --resource ${cdk.Names.uniqueId(asg)} --region \${AWS::Region} --configsets update`),
               'runas=root',
             ].join('\n'),
-            { mode: '000400', owner: 'root', group: 'root' }
+            { mode: '000400', owner: 'root', group: 'root' },
           ),
           ec2.InitService.enable('cfn-hup', {
             enabled: true,
@@ -507,7 +507,7 @@ export class EC2FleetStack extends cdk.NestedStack {
           ec2.InitFile.fromString(
             '/opt/aws/amazon-cloudwatch-agent/etc/dummy.version',
             `VERSION=${props.cloudWatchAgentConfigVersion ?? '0.01'}`,
-            { mode: '000400', owner: 'root', group: 'root' }
+            { mode: '000400', owner: 'root', group: 'root' },
           ),
         ]),
         '06_restart_amazon_cloudwatch_agent': new ec2.InitConfig([
@@ -515,7 +515,7 @@ export class EC2FleetStack extends cdk.NestedStack {
           ec2.InitCommand.shellCommand(
             cdk.Fn.sub('/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c ssm:${ssm} -s', {
               ssm: this.cwAgentConfig.parameterName,
-            })
+            }),
           ),
           ec2.InitCommand.shellCommand('/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a status'),
         ]),
@@ -539,7 +539,7 @@ export class EC2FleetStack extends cdk.NestedStack {
           ec2.InitPackage.yum('docker'),
           ec2.InitCommand.shellCommand('mkdir -p /usr/libexec/docker/cli-plugins'),
           ec2.InitCommand.shellCommand(
-            `aws s3 cp s3://${props.assetsBucketName}/${props.assetsBucketPrefix}${assetFiles.dockerCompose} /usr/libexec/docker/cli-plugins/docker-compose --region ${cdk.Aws.REGION}`
+            `aws s3 cp s3://${props.assetsBucketName}/${props.assetsBucketPrefix}${assetFiles.dockerCompose} /usr/libexec/docker/cli-plugins/docker-compose --region ${cdk.Aws.REGION}`,
           ),
           ec2.InitCommand.shellCommand('chmod +x /usr/libexec/docker/cli-plugins/docker-compose'),
           ec2.InitService.enable('docker', {
@@ -557,7 +557,7 @@ export class EC2FleetStack extends cdk.NestedStack {
         '12_install_codedeploy': new ec2.InitConfig([
           ec2.InitCommand.shellCommand('yum -y install ruby'),
           ec2.InitCommand.shellCommand(
-            cdk.Fn.sub('curl https://aws-codedeploy-${AWS::Region}.s3.${AWS::Region}.${AWS::URLSuffix}/latest/install --output /tmp/codedeploy')
+            cdk.Fn.sub('curl https://aws-codedeploy-${AWS::Region}.s3.${AWS::Region}.${AWS::URLSuffix}/latest/install --output /tmp/codedeploy'),
           ),
           ec2.InitCommand.shellCommand('chmod +x /tmp/codedeploy'),
           ec2.InitCommand.shellCommand('/tmp/codedeploy auto'),
@@ -579,12 +579,10 @@ export class EC2FleetStack extends cdk.NestedStack {
             [
               `AWS_REGION=${cdk.Aws.REGION}`,
               `URL_SUFFIX=${cdk.Aws.URL_SUFFIX}`,
-              'ONEBOX=false',
               `ACCOUNT_ID=${cdk.Aws.ACCOUNT_ID}`,
             ].join('\n'),
-            { mode: '0755', owner: 'root', group: 'root' }
+            { mode: '0755', owner: 'root', group: 'root' },
           ),
-          ec2.InitFile.fromString('/etc/onebox', 'ONEBOX=false'),
         ]),
       },
     });

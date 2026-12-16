@@ -12,3 +12,4 @@ export * from './istio';
 export * from './aws-load-balancer-controller';
 export * from './eks-cluster';
 export * from './eks-application';
+export * from './transaction-search';

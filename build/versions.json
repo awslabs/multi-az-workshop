@@ -118,14 +118,6 @@
     "version": "1.300075.0b2061",
     "update": "minor"
   },
-  "SETUP_DOTNET": {
-    "kind": "github-action",
-    "repo": "actions/setup-dotnet",
-    "version": "v6.1.0",
-    "sha": "0f4a354dd5547a28c70b7853dbd95d5b67886e73",
-    "update": "minor",
-    "note": "the PR build's and the deploy's dotnet (.projenrc.ts buildSetup)"
-  },
   "aws-cdk-lib": {
     "kind": "npm-package",
     "package": "aws-cdk-lib",

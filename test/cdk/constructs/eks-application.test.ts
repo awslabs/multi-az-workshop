@@ -178,12 +178,12 @@ describe('EKSApplication', () => {
       });
     });
 
-    test('creates managed policy for X-Ray access', () => {
+    test('creates managed policy for X-Ray access (the OTLP traces endpoint: PutTraceSegments only)', () => {
       assertResourceProperties(sharedTemplate, 'AWS::IAM::ManagedPolicy', {
         PolicyDocument: Match.objectLike({
           Statement: Match.arrayWith([
             Match.objectLike({
-              Action: Match.arrayWith(['xray:PutTraceSegments', 'xray:PutTelemetryRecords']),
+              Action: 'xray:PutTraceSegments',
             }),
           ]),
         }),
@@ -288,18 +288,18 @@ describe('EKSApplication', () => {
       assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
     });
 
-    test('configures EMF and X-Ray in agent config', () => {
+    test('configures EMF and an OpenTelemetry OTLP receiver in agent config, no X-Ray daemon', () => {
       const templateJson = sharedTemplate.toJSON();
       const resources = Object.values(templateJson.Resources || {});
-      const hasEMFAndXRay = resources.some((resource: any) => {
-        if (resource.Type === 'Custom::AWSCDK-EKS-KubernetesResource') {
-          const manifest = resource.Properties?.Manifest || '';
-          const manifestStr = typeof manifest === 'string' ? manifest : JSON.stringify(manifest);
-          return manifestStr.includes('emf') && manifestStr.includes('xray');
-        }
-        return false;
-      });
-      expect(hasEMFAndXRay).toBe(true);
+      const manifests = resources
+        .filter((resource: any) => resource.Type === 'Custom::AWSCDK-EKS-KubernetesResource')
+        .map((resource: any) => JSON.stringify(resource.Properties?.Manifest || ''));
+      const agentConfig = manifests.find((m) => m.includes('cwagentconfig.json'));
+      expect(agentConfig).toBeDefined();
+      expect(agentConfig).toContain('emf');
+      expect(agentConfig).toContain('opentelemetry');
+      expect(agentConfig).toContain('0.0.0.0:4318');
+      expect(agentConfig).not.toContain('xray');
     });
   });
 

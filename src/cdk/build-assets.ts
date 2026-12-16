@@ -28,12 +28,9 @@ import {
   APP_LOCAL_IMAGE, ASSETS_DIR, assetFiles, CLOUDWATCH_AGENT_LOCAL_IMAGE, ECR_IMPORT_DIR, ecrImportFiles, ISTIO_CHARTS, ISTIO_IMAGES,
   LB_CONTROLLER_CHART, lbControllerImageTag,
 } from './lib/asset-files';
+import { rustImageArgs } from './rust-image';
 
 const PLATFORM = 'linux/arm64';
-/** The app's .NET runtime: Alpine (musl) on arm64. */
-const DOTNET_RUNTIME = 'linux-musl-arm64';
-const APP_PROJECT = 'src/app/multi-az-workshop-application.csproj';
-const PUBLISH_DIR = 'src/app/output';
 /** The retries every download in the build has (the CRE CURL_RETRY), with a per-attempt cap. */
 const curlRetry = (maxTime: number) => ['--retry', '5', '--retry-all-errors', '--retry-delay', '5', '--connect-timeout', '10', '--max-time', String(maxTime)];
 /** kubectl and docker compose are 50-60 MB: 300 s fails them below about 200 KB/s. */
@@ -118,20 +115,15 @@ function save(ref: string, dest: string): void {
   fs.writeFileSync(dest, gzipSync(capture('docker', ['save', ref])));
 }
 
-/** The app published for Alpine on arm64 (`fail`: with FAIL defined, the failing build), as an image saved to `dest`. */
+/** The app's image (`fail`: the failing build, `--features fail`), saved to `dest`. */
 function appImage(fail: boolean, dest: string): void {
-  fs.rmSync(PUBLISH_DIR, { recursive: true, force: true });
-  run('dotnet', ['publish', APP_PROJECT, '--configuration', 'Release', '--runtime', DOTNET_RUNTIME, '--self-contained',
-    '--output', path.join(PUBLISH_DIR, 'src'), '-p:PublishReadyToRun=true', '-p:PublishReadyToRunShowWarnings=true',
-    ...(fail ? ['-p:DefineConstants=FAIL'] : [])]);
-  const alpine = versions.entry('ALPINE', 'container-image');
-  const base = `${alpine.image}:${alpine.version}`;
-  // Through the retrying pull first: docker build then reads the base from the local store.
-  pull(base);
-  run('docker', ['build', '--platform', PLATFORM, '--tag', APP_LOCAL_IMAGE, '--build-arg', `BASE=${base}`, '--build-arg', 'SRC=src',
-    '--file', 'build/dockerfile', PUBLISH_DIR]);
+  // Both bases through the retrying pull first: docker build then reads them from the local store.
+  for (const name of ['RUST_BUILDER', 'ALPINE']) {
+    const e = versions.entry(name, 'container-image');
+    pull(`${e.image}:${e.version}`);
+  }
+  run('docker', rustImageArgs(versions, { tag: APP_LOCAL_IMAGE, features: fail ? ['fail'] : [] }));
   save(APP_LOCAL_IMAGE, dest);
-  fs.rmSync(PUBLISH_DIR, { recursive: true, force: true });
 }
 
 /** A CodeDeploy bundle: the app's and the agent's images at its root, src/app/docker, and appspec.yml at its root. */

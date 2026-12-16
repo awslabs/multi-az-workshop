@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Builds the app image as the deploy does, runs it in a podman pod next to the fakes and a real
-//! Postgres, drives each scenario and writes one golden file per scenario.
+//! Postgres, and drives each scenario: what it answered and recorded, normalized, for `verify` to
+//! compare with the golden files.
 //!
 //! The pod's loopback also holds 169.254.169.254 (added by a NET_ADMIN container), so the app's
 //! IMDS calls reach the fake. The app container gets the environment it gets in AWS: on EC2 the
@@ -48,24 +49,6 @@ const CANARY_HEADERS: &[(&str, &str)] = &[
     ("X-Lambda-RequestId", "83dc53af-a47d-48f3-8083-6f8cbfa437db"),
     ("X-Forwarded-For", "192.168.2.15"),
 ];
-
-/// Which implementation of the app to run.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum App {
-    /// The C# app (`src/app/*.csproj`), the golden files' source.
-    Dotnet,
-    /// The Rust app (`src/app/rust`), checked against the golden files.
-    Rust,
-}
-
-impl App {
-    fn tag(self, image: &str) -> String {
-        match self {
-            App::Dotnet => format!("localhost/{APP}:{image}"),
-            App::Rust => format!("localhost/{APP}:rust-{image}"),
-        }
-    }
-}
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Platform {
@@ -148,8 +131,6 @@ struct Scenario {
     image: &'static str,
     /// The certificate authority the app is told to trust for the database (`DB_CA_BUNDLE`).
     ca: &'static str,
-    /// Only for the Rust app (the C# app trusted any certificate): no golden file.
-    rust_only: bool,
     secret: Secret,
     secret_id: Option<&'static str>,
     requests: Vec<Request>,
@@ -161,7 +142,6 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
             name: "healthy",
             image: "normal",
             ca: TRUSTED_CA,
-            rust_only: false,
             secret: Secret::Database { port: 5432 },
             secret_id: Some(SECRET_ID),
             requests: vec![
@@ -179,7 +159,6 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
             name: "database-unreachable",
             image: "normal",
             ca: TRUSTED_CA,
-            rust_only: false,
             secret: Secret::Database { port: 5439 },
             secret_id: Some(SECRET_ID),
             requests: vec![get("/ride")],
@@ -188,7 +167,6 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
             name: "database-id-unset",
             image: "normal",
             ca: TRUSTED_CA,
-            rust_only: false,
             secret: Secret::Database { port: 5432 },
             secret_id: None,
             requests: vec![get("/ride")],
@@ -197,7 +175,6 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
             name: "database-id-unknown",
             image: "normal",
             ca: TRUSTED_CA,
-            rust_only: false,
             secret: Secret::NotFound,
             secret_id: Some(SECRET_ID),
             requests: vec![get("/ride")],
@@ -208,7 +185,6 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
         name: "database-certificate-untrusted",
         image: "normal",
         ca: UNTRUSTED_CA,
-        rust_only: true,
         secret: Secret::Database { port: 5432 },
         secret_id: Some(SECRET_ID),
         requests: vec![get("/ride")],
@@ -219,7 +195,6 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
             name: "failing-build",
             image: "fail",
             ca: TRUSTED_CA,
-            rust_only: false,
             secret: Secret::Database { port: 5432 },
             secret_id: Some(SECRET_ID),
             requests: vec![get("/pay"), get("/home")],
@@ -229,34 +204,20 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
 }
 
 /// Every scenario's result, by platform and scenario name.
-pub fn run(app: App) -> anyhow::Result<Vec<(Platform, &'static str, Value)>> {
+pub fn run() -> anyhow::Result<Vec<(Platform, &'static str, Value)>> {
     let fakes_binary = build_fakes()?;
-    match app {
-        App::Dotnet => build_app_images()?,
-        App::Rust => build_rust_images()?,
-    }
+    build_rust_images()?;
     let result = start_pod(&fakes_binary).and_then(|_| {
         let mut results = Vec::new();
         for platform in [Platform::Ec2, Platform::Eks] {
-            for scenario in scenarios(platform).into_iter().filter(|s| app == App::Rust || !s.rust_only) {
-                results.push((platform, scenario.name, run_scenario(app, platform, &scenario)?));
+            for scenario in scenarios(platform) {
+                results.push((platform, scenario.name, run_scenario(platform, &scenario)?));
             }
         }
         Ok(results)
     });
     let _ = podman(&["pod", "rm", "--force", POD]);
     result
-}
-
-/// Records the C# app's golden files under `out`.
-pub fn capture(out: &Path) -> anyhow::Result<()> {
-    for (platform, name, golden) in run(App::Dotnet)? {
-        let file = out.join(platform.name()).join(format!("{name}.json"));
-        std::fs::create_dir_all(file.parent().unwrap())?;
-        std::fs::write(&file, serde_json::to_string_pretty(&golden)? + "\n")?;
-        eprintln!("capture: wrote {}", file.display());
-    }
-    Ok(())
 }
 
 /// The fakes, built for the pod's Linux (musl, static) in a Rust container.
@@ -279,50 +240,6 @@ fn build_fakes() -> anyhow::Result<PathBuf> {
     Ok(root.join("target/linux/release/contract"))
 }
 
-/// The app's image, normal and failing, built as `src/cdk/build-assets.ts` builds it.
-fn build_app_images() -> anyhow::Result<()> {
-    let versions: Value = serde_json::from_str(&std::fs::read_to_string("build/versions.json")?)?;
-    let alpine = &versions["ALPINE"];
-    let base = format!("{}:{}", alpine["image"].as_str().context("ALPINE.image")?, alpine["version"].as_str().context("ALPINE.version")?);
-    podman(&["pull", "--platform", "linux/arm64", &base])?;
-    for (tag, fail) in [("normal", false), ("fail", true)] {
-        let publish = PathBuf::from("target/contract-publish").join(tag);
-        let _ = std::fs::remove_dir_all(&publish);
-        let output = publish.join("src");
-        let mut args = vec![
-            "publish",
-            "src/app/multi-az-workshop-application.csproj",
-            "--configuration",
-            "Release",
-            "--runtime",
-            "linux-musl-arm64",
-            "--self-contained",
-            "--output",
-            output.to_str().unwrap(),
-            "-p:PublishReadyToRun=true",
-        ];
-        if fail {
-            args.push("-p:DefineConstants=FAIL");
-        }
-        run_command(Command::new("dotnet").args(&args))?;
-        podman(&[
-            "build",
-            "--platform",
-            "linux/arm64",
-            "--tag",
-            &format!("localhost/{APP}:{tag}"),
-            "--build-arg",
-            &format!("BASE={base}"),
-            "--build-arg",
-            "SRC=src",
-            "--file",
-            "build/dockerfile",
-            publish.to_str().unwrap(),
-        ])?;
-    }
-    Ok(())
-}
-
 /// The Rust app's image, normal and failing, from `src/app/rust/Dockerfile` (as the deploy builds it).
 fn build_rust_images() -> anyhow::Result<()> {
     let versions: Value = serde_json::from_str(&std::fs::read_to_string("build/versions.json")?)?;
@@ -337,7 +254,7 @@ fn build_rust_images() -> anyhow::Result<()> {
             "--platform",
             "linux/arm64",
             "--tag",
-            &App::Rust.tag(tag),
+            &image_tag(tag),
             "--build-arg",
             &format!("BUILDER={builder}"),
             "--build-arg",
@@ -433,7 +350,11 @@ fn start_pod(fakes_binary: &Path) -> anyhow::Result<()> {
     wait_for("the fakes", Duration::from_secs(30), || Ok(control("GET", "/emf", None).is_ok()))
 }
 
-fn run_scenario(app: App, platform: Platform, scenario: &Scenario) -> anyhow::Result<Value> {
+fn image_tag(image: &str) -> String {
+    format!("localhost/{APP}:{image}")
+}
+
+fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value> {
     eprintln!("capture: {} / {}", platform.name(), scenario.name);
     control("PUT", "/secret", Some(scenario.secret.body()))?;
     control("POST", "/reset", None)?;
@@ -445,7 +366,7 @@ fn run_scenario(app: App, platform: Platform, scenario: &Scenario) -> anyhow::Re
     }
     args.extend(["-e".into(), format!("DB_CA_BUNDLE={}", scenario.ca)]);
     args.extend(["-v".into(), format!("{}:/contract-tls:ro", PathBuf::from(TLS_DIR).canonicalize()?.display())]);
-    args.push(app.tag(scenario.image));
+    args.push(image_tag(scenario.image));
     let _ = podman(&["rm", "--force", APP]);
     podman(&args.iter().map(String::as_str).collect::<Vec<_>>())?;
 

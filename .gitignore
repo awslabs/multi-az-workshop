@@ -112,12 +112,6 @@ venv/
 !/projenrc/cre/scripts/template/verify-constructs.py
 !/projenrc/cre/scripts/lib/template.py
 FACILITATOR_GUIDE.md
-src/app/bin
-src/app/obj
-src/app/output/
-test/app/bin
-test/app/TestResults
-test/app/obj
 /target/
 /test-reports/
 junit.xml
