@@ -31,6 +31,13 @@ describe('EKSApplication', () => {
   let sharedTemplate: any;
   let application: EKSApplication;
 
+  /** The template resource a construct synthesizes to (down its default children). */
+  const resourceOf = (construct: { node: any }): any => {
+    let cfn: any = construct;
+    while (cfn && !(cfn instanceof cdk.CfnElement)) cfn = cfn.node.defaultChild;
+    return sharedTemplate.toJSON().Resources[stack.getLogicalId(cfn)];
+  };
+
   // Create shared resources once for all tests
   beforeAll(() => {
     app = createTestApp();
@@ -166,6 +173,17 @@ describe('EKSApplication', () => {
       });
     });
 
+    test("lets the pods read their instance's tags (the CloudWatch agent's ec2:DescribeTags)", () => {
+      sharedTemplate.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+        Roles: [{ Ref: stack.getLogicalId(application.podRole.node.defaultChild as cdk.CfnElement) }],
+        PolicyDocument: Match.objectLike({
+          Statement: Match.arrayWith([
+            Match.objectLike({ Action: 'ec2:DescribeTags', Effect: 'Allow', Resource: '*' }),
+          ]),
+        }),
+      });
+    });
+
     test('creates managed policy for CloudWatch access', () => {
       assertResourceProperties(sharedTemplate, 'AWS::IAM::ManagedPolicy', {
         PolicyDocument: Match.objectLike({
@@ -266,6 +284,16 @@ describe('EKSApplication', () => {
 
     test('includes CloudWatch agent sidecar', () => {
       assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
+    });
+
+    test("gives the agent sidecar the cluster's name, so its OpenTelemetry pipeline needs no EC2 tag lookup", () => {
+      const manifest = JSON.stringify(resourceOf(application.deployment).Properties.Manifest);
+      // The env entry, then the cluster's name: the cluster's Ref (a token in the manifest's join).
+      const clusterRef = JSON.stringify({ Ref: stack.getLogicalId(cluster.node.defaultChild as cdk.CfnElement) });
+      const entry = manifest.indexOf('K8S_CLUSTER_NAME');
+      expect(entry).toBeGreaterThan(-1);
+      expect(manifest.indexOf(clusterRef, entry)).toBeGreaterThan(entry);
+      expect(manifest.indexOf(clusterRef, entry) - entry).toBeLessThan(80);
     });
   });
 

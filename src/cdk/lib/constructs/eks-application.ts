@@ -53,6 +53,12 @@ export class EKSApplication extends Construct {
    */
   public readonly appTargetGroup: elbv2.IApplicationTargetGroup;
 
+  /** The pods' IAM role (EKS Pod Identity): the app's and the CloudWatch agent's AWS access */
+  public readonly podRole: iam.Role;
+
+  /** The app's Deployment: the app and its CloudWatch agent sidecar */
+  public readonly deployment: eks.KubernetesManifest;
+
   constructor(scope: Construct, id: string, props: EKSApplicationProps) {
     super(scope, id);
 
@@ -74,7 +80,7 @@ export class EKSApplication extends Construct {
     });
 
     // Create IAM role for pods
-    const podRole = new iam.Role(this, 'PodRole', {
+    const podRole = this.podRole = new iam.Role(this, 'PodRole', {
       description: 'The IAM role used by the front-end EKS fleet',
       assumedBy: new iam.ServicePrincipal('pods.eks.amazonaws.com').withSessionTags(),
     });
@@ -114,6 +120,15 @@ export class EKSApplication extends Construct {
             'logs:DescribeLogGroups',
             'logs:DescribeLogStreams',
           ],
+          effect: iam.Effect.ALLOW,
+          resources: ['*'],
+        }),
+        // The agent reads its instance's tags (CloudWatchAgentServerPolicy grants the same; the
+        // action takes no resource ARN). Its OpenTelemetry pipeline in Kubernetes looks the cluster
+        // name up there when K8S_CLUSTER_NAME is unset; refused, the agent's config translator
+        // failed after a minute of retries and the sidecar crash-looped (Dec 2026).
+        new iam.PolicyStatement({
+          actions: ['ec2:DescribeTags'],
           effect: iam.Effect.ALLOW,
           resources: ['*'],
         }),
@@ -301,7 +316,7 @@ export class EKSApplication extends Construct {
     );
 
     // Create deployment
-    const appDeployment = new eks.KubernetesManifest(this, 'AppDeployment', {
+    const appDeployment = this.deployment = new eks.KubernetesManifest(this, 'AppDeployment', {
       cluster: props.cluster,
       manifest: [
         {
@@ -396,6 +411,13 @@ export class EKSApplication extends Construct {
                       {
                         name: 'RUN_WITH_IRSA',
                         value: 'True',
+                      },
+                      {
+                        // The cluster the spans' k8s.cluster.name names: the agent's OpenTelemetry
+                        // pipeline needs it in Kubernetes, and takes it from here before the
+                        // instance's EC2 tags.
+                        name: 'K8S_CLUSTER_NAME',
+                        value: props.cluster.clusterName,
                       },
                     ],
                     resources: {
