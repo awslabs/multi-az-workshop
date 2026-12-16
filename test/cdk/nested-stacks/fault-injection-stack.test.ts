@@ -1,6 +1,7 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import * as fs from 'fs';
 import { App, Stack, Duration } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import * as autoscaling from 'aws-cdk-lib/aws-autoscaling';
@@ -413,7 +414,6 @@ describe('FaultInjectionStack', () => {
 
   describe('IAM role and policies', () => {
     test('creates IAM role for FIS', () => {
-      sharedTemplate.resourceCountIs('AWS::IAM::Role', 1);
       sharedTemplate.hasResourceProperties('AWS::IAM::Role', {
         AssumeRolePolicyDocument: Match.objectLike({
           Statement: Match.arrayWith([
@@ -436,7 +436,8 @@ describe('FaultInjectionStack', () => {
     });
 
     test('attaches AWS managed policies for FIS', () => {
-      const roles = findResourcesByType(sharedTemplate, 'AWS::IAM::Role');
+      const roles = findResourcesByType(sharedTemplate, 'AWS::IAM::Role').filter((r) =>
+        JSON.stringify(r.Properties.AssumeRolePolicyDocument).includes('fis.amazonaws.com'));
       expect(roles.length).toBe(1);
       const managedPolicies = roles[0].Properties.ManagedPolicyArns;
       expect(managedPolicies).toBeDefined();
@@ -764,8 +765,62 @@ describe('FaultInjectionStack', () => {
     test('creates all required resource types', () => {
       sharedTemplate.resourceCountIs('AWS::FIS::ExperimentTemplate', 9); // 3 AZs * 3 experiment types
       sharedTemplate.resourceCountIs('AWS::Logs::LogGroup', 1);
-      sharedTemplate.resourceCountIs('AWS::IAM::Role', 1);
+      sharedTemplate.resourceCountIs('AWS::IAM::Role', 2); // FIS's, and the addLatency document's
       sharedTemplate.resourceCountIs('AWS::IAM::ManagedPolicy', 1);
+      sharedTemplate.resourceCountIs('AWS::SSM::Document', 1);
+    });
+  });
+
+  describe('addLatency automation document', () => {
+    const documentLogicalId = 'addLatency';
+
+    const document = () => sharedTemplate.toJSON().Resources[documentLogicalId];
+
+    const ssmRoleId = () => Object.entries(sharedTemplate.findResources('AWS::IAM::Role')).find(([, r]: [string, any]) =>
+      JSON.stringify(r.Properties.AssumeRolePolicyDocument).includes('ssm.amazonaws.com'))?.[0];
+
+    test('is the only document, with the logical ID the guide finds it by', () => {
+      // The guide looks for multi-az-workshop-*-addLatency-*: the generated name keeps the logical ID.
+      sharedTemplate.resourceCountIs('AWS::SSM::Document', 1);
+      expect(document()?.Type).toBe('AWS::SSM::Document');
+    });
+
+    test('is a YAML Automation document, schema 0.3', () => {
+      expect(document().Properties.DocumentType).toBe('Automation');
+      expect(document().Properties.DocumentFormat).toBe('YAML');
+      expect(document().Properties.Content.schemaVersion).toBe('0.3');
+    });
+
+    test('runs the latency script on python3.12, the newest aws:executeScript supports', () => {
+      const step = document().Properties.Content.mainSteps[0];
+      expect(step.name).toBe('StartExperiment');
+      expect(step.action).toBe('aws:executeScript');
+      expect(step.isEnd).toBe(true);
+      expect(step.inputs.Runtime).toBe('python3.12');
+      expect(step.inputs.Handler).toBe('handler');
+      expect(step.inputs.Script).toBe(fs.readFileSync('src/cdk/configs/start-latency-experiment.py', 'utf8'));
+      expect(step.inputs.InputPayload).toEqual({ LatencyExperiments: '{{LatencyExperiments}}' });
+      expect(step.outputs).toEqual([{ Name: 'Result', Selector: '$.Payload', Type: 'String' }]);
+      expect(document().Properties.Content.outputs).toEqual(['StartExperiment.Result']);
+    });
+
+    test('defaults to every latency experiment', () => {
+      const param = document().Properties.Content.parameters.LatencyExperiments;
+      expect(param.type).toBe('StringList');
+      expect(param.minItems).toBe(1);
+      expect(param.default).toEqual(sharedFisStack.latencyExperiments.map((exp) => ({ Ref: sharedFisStack.getLogicalId(exp) })));
+    });
+
+    test('assumes a role that can start only the latency experiments', () => {
+      const roleId = ssmRoleId();
+      expect(roleId).toBeDefined();
+      const policies = findResourcesByType(sharedTemplate, 'AWS::IAM::Policy').filter((p) =>
+        JSON.stringify(p.Properties.Roles).includes(`"${roleId}"`));
+      const statements = policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
+      expect(statements.map((st: any) => st.Action)).toEqual(['fis:StartExperiment']);
+      // One ARN per latency template, plus experiment/*.
+      expect(statements[0].Resource.length).toBe(sharedFisStack.latencyExperiments.length + 1);
+      expect(sharedTemplate.toJSON().Resources[roleId!].Properties.ManagedPolicyArns).toBeUndefined();
     });
   });
 });

@@ -30,7 +30,6 @@ import { Route53HealthChecksStack } from './nested-stacks/route53-health-checks-
 import { Route53ZonalDnsStack } from './nested-stacks/route53-zonal-dns-stack';
 import { SelfManagedHttpEndpointApigStack } from './nested-stacks/self-managed-http-endpoint-apig-stack';
 import { SelfManagedHttpEndpointS3Stack } from './nested-stacks/self-managed-http-endpoint-s3-stack';
-import { SSMRandomFaultStack } from './nested-stacks/ssm-random-fault-stack';
 import { EvacuationMethod } from './types';
 import { createService } from './utils/service-factory';
 import { AuroraPostgresEngineVersion } from 'aws-cdk-lib/aws-rds';
@@ -348,11 +347,6 @@ export class MultiAZWorkshopStack extends CreStack {
       autoScalingGroup: this.ec2Stack.autoScalingGroup,
       delayMilliseconds: cdk.Duration.millis(150),
       packetLossPercent: 30,
-    });
-
-    // Create the SSM document that starts a latency experiment
-    new SSMRandomFaultStack(this, 'ssm-random-fault', {
-      latencyExperiments: this.faultInjectionStack.latencyExperiments,
     });
 
     // Create Log Query Stack

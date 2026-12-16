@@ -1,12 +1,15 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import * as fs from 'fs';
+import * as path from 'path';
 import * as cdk from 'aws-cdk-lib';
 import * as autoscaling from 'aws-cdk-lib/aws-autoscaling';
 import * as fis from 'aws-cdk-lib/aws-fis';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as rds from 'aws-cdk-lib/aws-rds';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 
 /**
  * Props for Fault Injection Stack
@@ -69,7 +72,8 @@ export interface FaultInjectionStackProps extends cdk.NestedStackProps {
 
 /**
  * Nested stack that creates AWS Fault Injection Simulator (FIS) experiment templates
- * for testing application resilience
+ * for testing application resilience, and the addLatency SSM automation document
+ * participants run to start the latency experiment of a random AZ (Labs 2 and 3)
  */
 export class FaultInjectionStack extends cdk.NestedStack {
   /**
@@ -387,5 +391,72 @@ export class FaultInjectionStack extends cdk.NestedStack {
 
       this.cpuStressTestExperiments.push(cpuStressExperiment);
     }
+
+    this.addLatencyDocument();
+  }
+
+  /**
+   * The addLatency automation document: starts one of the latency experiments, chosen at random,
+   * so participants have to find the affected AZ from the dashboards. Its id stays `addLatency`
+   * at the stack's top level: the guide finds it by the name pattern multi-az-workshop-*-addLatency-*.
+   */
+  private addLatencyDocument(): void {
+    const role = new iam.Role(this, 'addLatencyRole', {
+      description: 'The IAM role SSM Automation uses to start a latency experiment',
+      assumedBy: new iam.ServicePrincipal('ssm.amazonaws.com'),
+    });
+    role.addToPolicy(new iam.PolicyStatement({
+      actions: ['fis:StartExperiment'],
+      // StartExperiment needs both the template and the experiment resource types.
+      resources: [
+        ...this.latencyExperiments.map((exp) =>
+          cdk.Fn.sub('arn:${AWS::Partition}:fis:${AWS::Region}:${AWS::AccountId}:experiment-template/${id}', { id: exp.ref }),
+        ),
+        cdk.Fn.sub('arn:${AWS::Partition}:fis:${AWS::Region}:${AWS::AccountId}:experiment/*'),
+      ],
+    }));
+
+    const script = fs.readFileSync(path.join(process.cwd(), 'src', 'cdk', 'configs', 'start-latency-experiment.py'), 'utf8');
+
+    new ssm.CfnDocument(this, 'addLatency', {
+      documentType: 'Automation',
+      documentFormat: 'YAML',
+      content: {
+        schemaVersion: '0.3',
+        assumeRole: role.roleArn,
+        parameters: {
+          LatencyExperiments: {
+            type: 'StringList',
+            minItems: 1,
+            description: '(Required) The latency experiment templates to choose from',
+            default: this.latencyExperiments.map((exp) => exp.ref),
+          },
+        },
+        mainSteps: [
+          {
+            name: 'StartExperiment',
+            action: 'aws:executeScript',
+            inputs: {
+              // The newest Python aws:executeScript supports.
+              Runtime: 'python3.12',
+              Handler: 'handler',
+              InputPayload: {
+                LatencyExperiments: '{{LatencyExperiments}}',
+              },
+              Script: script,
+            },
+            outputs: [
+              {
+                Name: 'Result',
+                Selector: '$.Payload',
+                Type: 'String',
+              },
+            ],
+            isEnd: true,
+          },
+        ],
+        outputs: ['StartExperiment.Result'],
+      },
+    });
   }
 }

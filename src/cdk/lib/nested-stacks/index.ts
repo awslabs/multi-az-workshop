@@ -8,7 +8,6 @@ export * from './eks-stack';
 export * from './code-deploy-application-stack';
 export * from './log-query-stack';
 export * from './fault-injection-stack';
-export * from './ssm-random-fault-stack';
 export * from './route53-health-checks-stack';
 export * from './route53-zonal-dns-stack';
 export * from './application-recovery-controller-stack';
