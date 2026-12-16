@@ -749,7 +749,7 @@
             "yarn",
             "up",
             "-R",
-            "@aws-cdk/lambda-layer-kubectl-v35",
+            "@aws-cdk/lambda-layer-kubectl-v37",
             "@cdklabs/multi-az-observability",
             "@stylistic/eslint-plugin",
             "@types/jest",
