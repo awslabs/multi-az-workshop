@@ -137,20 +137,22 @@ fn report(platform: capture::Platform, name: &str, diffs: &[String], failures: &
 }
 
 /// The Rust app verifies the database's certificate (the C# app didn't): one it doesn't trust
-/// fails `/ride` with a 500 that says why, in the response and the record.
+/// fails `/ride` with a 500 that says why, in the response and the record. The differences name
+/// what failed, never the error text (it is the database connection's: the scenario's captured
+/// file under target/ holds it for debugging).
 fn untrusted_certificate(got: &Value) -> Vec<String> {
     let mut diffs = Vec::new();
     let exchange = &got["exchanges"][0];
     if exchange["response"]["status"] != 500 {
-        diffs.push(format!("/ride: status {}, want 500", exchange["response"]["status"]));
+        diffs.push("/ride: the status isn't 500".to_string());
     }
     let detail: Value = exchange["response"]["body"]["detail"].as_str().and_then(|d| serde_json::from_str(d).ok()).unwrap_or_default();
     let exception = exchange["emf"][0]["Exception"].as_str().unwrap_or_default();
     if !detail["exception"].as_str().is_some_and(|e| e.starts_with("Failed to connect")) {
-        diffs.push(format!("/ride: detail.exception {}, want the connection failure", detail["exception"]));
+        diffs.push("/ride: the response's detail.exception isn't the connection failure".to_string());
     }
     if !exception.contains("certificate") {
-        diffs.push(format!("/ride: the record's Exception {exception:?} doesn't name the certificate"));
+        diffs.push("/ride: the record's Exception doesn't name the certificate".to_string());
     }
     diffs
 }
@@ -160,6 +162,12 @@ pub fn run(golden_dir: &Path) -> anyhow::Result<()> {
     for (platform, name, got) in capture::run()? {
         if name == "database-certificate-untrusted" {
             let diffs = untrusted_certificate(&got);
+            if !diffs.is_empty() {
+                let file = std::path::PathBuf::from("target/contract-verify").join(format!("{}-{name}.json", platform.name()));
+                std::fs::create_dir_all(file.parent().unwrap())?;
+                std::fs::write(&file, serde_json::to_string_pretty(&got)?)?;
+                eprintln!("verify: {}/{name}: what the app did is in {}", platform.name(), file.display());
+            }
             report(platform, name, &diffs, &mut failures);
             continue;
         }
