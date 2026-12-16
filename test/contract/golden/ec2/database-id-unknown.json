@@ -1,0 +1,222 @@
+{
+  "platform": "ec2",
+  "scenario": "database-id-unknown",
+  "image": "normal",
+  "startup": {
+    "cacheRefresh": [
+      {
+        "_aws": {
+          "Timestamp": "<epoch-ms>",
+          "CloudWatchMetrics": [
+            {
+              "Namespace": "multi-az-workshop/frontend",
+              "Metrics": [
+                {
+                  "Name": "Fault",
+                  "Unit": "Count"
+                },
+                {
+                  "Name": "Success",
+                  "Unit": "Count"
+                },
+                {
+                  "Name": "Error",
+                  "Unit": "Count"
+                },
+                {
+                  "Name": "FaultLatency",
+                  "Unit": "Milliseconds"
+                },
+                {
+                  "Name": "TotalLatency",
+                  "Unit": "Milliseconds"
+                }
+              ],
+              "Dimensions": [
+                [
+                  "Region",
+                  "AZ-ID",
+                  "InstanceId"
+                ],
+                [
+                  "Region",
+                  "AZ-ID"
+                ],
+                [
+                  "Region"
+                ]
+              ]
+            }
+          ],
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "LogStreamName": "i-0c0a7ac7c0a7ac7c0"
+        },
+        "HostId": "i-0c0a7ac7c0a7ac7c0",
+        "Operation": "CacheRefresh",
+        "Now": "<timestamp>",
+        "LastCacheRefresh": "0001-01-01T00:00:00.0000Z",
+        "NextCacheUpdateTime": "<timestamp>",
+        "CacheRefresh": true,
+        "ErrorMessage": "Secrets Manager can't find the specified secret.",
+        "Region": "us-east-2",
+        "AZ-ID": "use2-az2",
+        "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+        "LogGroupName": "/multi-az-workshop/frontend",
+        "LogStreamName": "i-0c0a7ac7c0a7ac7c0",
+        "Fault": 1.0,
+        "Success": 0.0,
+        "Error": 0.0,
+        "FaultLatency": "<float>",
+        "TotalLatency": "<float>"
+      }
+    ],
+    "imdsCalls": [
+      "PUT /latest/api/token",
+      "GET /latest/dynamic/instance-identity/document",
+      "PUT /latest/api/token",
+      "GET /latest/dynamic/instance-identity/document",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/placement/availability-zone",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/placement/availability-zone",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/placement/availability-zone-id",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/placement/availability-zone-id",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/instance-id",
+      "PUT /latest/api/token",
+      "GET /latest/dynamic/instance-identity/document"
+    ]
+  },
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/ride",
+        "headers": {
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "X-Invocation-Id": "1d855246-8eec-48b8-a2f5-977d570dc189",
+          "X-Lambda-RequestId": "83dc53af-a47d-48f3-8083-6f8cbfa437db",
+          "X-Forwarded-For": "192.168.2.15"
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "transfer-encoding": "chunked",
+          "x-amzn-trace-id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "x-invocation-id": "<uuid>",
+          "x-lambda-requestid": "<uuid>",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": {
+          "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+          "title": "Not Found",
+          "status": 404,
+          "detail": "{\"statusCode\":404,\"problem\":\"Connection string was empty, check secrets manager configuration.\",\"region\":\"us-east-2\",\"azId\":\"use2-az2\",\"instanceId\":\"i-0c0a7ac7c0a7ac7c0\",\"hostId\":\"i-0c0a7ac7c0a7ac7c0\"}",
+          "traceId": "<traceparent>"
+        }
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "ErrorLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Operation",
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Operation",
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend",
+            "LogStreamName": "i-0c0a7ac7c0a7ac7c0"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/ride",
+          "OneBox": false,
+          "Environment": "EC2",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "X-Forwarded-For": [
+            "192.168.2.15"
+          ],
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "TraceId": "<traceparent>",
+          "Exception": "No connection string.",
+          "InvocationId": "<uuid>",
+          "LambdaRequestId": "<uuid>",
+          "HttpStatusCode": 404,
+          "RequestId": "<uuid>",
+          "Operation": "Ride",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "i-0c0a7ac7c0a7ac7c0",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "LogStreamName": "i-0c0a7ac7c0a7ac7c0",
+          "Success": 0.0,
+          "Fault": 0.0,
+          "Error": 1.0,
+          "Failure": 0.0,
+          "ErrorLatency": "<float>"
+        }
+      ]
+    }
+  ],
+  "imdsCallsDuringRequests": [],
+  "otherEmfRecords": []
+}

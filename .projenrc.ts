@@ -38,6 +38,8 @@ const project = new CreWorkshopStudio({
     'test/app/bin',
     'test/app/TestResults',
     'test/app/obj',
+    // Rust build output (the cargo workspace)
+    '/target/',
   ],
   // contentspec.yaml, generated from these and the stacks.
   workshopStudio: {

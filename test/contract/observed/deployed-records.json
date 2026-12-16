@@ -1,0 +1,1067 @@
+{
+ "source": "CloudWatch Logs /multi-az-workshop/frontend, us-east-2, the test deploy of 9baa4ec (.NET 10), 2026-12-16; one record per operation and platform, structure only (key order, metadata, dimensions, metrics, JSON types)",
+ "records": {
+  "ec2/CacheRefresh": {
+   "keys": [
+    "_aws",
+    "HostId",
+    "Operation",
+    "Now",
+    "LastCacheRefresh",
+    "NextCacheUpdateTime",
+    "CacheRefresh",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "LogGroupName",
+    "LogStreamName",
+    "Fault",
+    "Success",
+    "Error",
+    "SuccessLatency",
+    "TotalLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName",
+    "LogStreamName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Region",
+     "AZ-ID",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Region"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    },
+    {
+     "Name": "TotalLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "HostId": "str",
+    "Operation": "str",
+    "Now": "str",
+    "LastCacheRefresh": "str",
+    "NextCacheUpdateTime": "str",
+    "CacheRefresh": "bool",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "LogGroupName": "str",
+    "LogStreamName": "str",
+    "Fault": "float",
+    "Success": "float",
+    "Error": "float",
+    "SuccessLatency": "float",
+    "TotalLatency": "float"
+   }
+  },
+  "ec2/HealthCheck": {
+   "keys": [
+    "_aws",
+    "AZ",
+    "Path",
+    "OneBox",
+    "Environment",
+    "Host",
+    "SourceIp",
+    "TraceId",
+    "HttpStatusCode",
+    "RequestId",
+    "Operation",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "HostId",
+    "LogGroupName",
+    "LogStreamName",
+    "Success",
+    "Fault",
+    "Error",
+    "Failure",
+    "SuccessLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName",
+    "LogStreamName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Operation",
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Operation",
+     "Region"
+    ],
+    [
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "HostId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "HostId"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Failure",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "AZ": "str",
+    "Path": "str",
+    "OneBox": "bool",
+    "Environment": "str",
+    "Host": "str",
+    "SourceIp": "str",
+    "TraceId": "str",
+    "HttpStatusCode": "int",
+    "RequestId": "str",
+    "Operation": "str",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "HostId": "str",
+    "LogGroupName": "str",
+    "LogStreamName": "str",
+    "Success": "float",
+    "Fault": "float",
+    "Error": "float",
+    "Failure": "float",
+    "SuccessLatency": "float"
+   }
+  },
+  "ec2/Home": {
+   "keys": [
+    "_aws",
+    "AZ",
+    "Path",
+    "OneBox",
+    "Environment",
+    "Host",
+    "SourceIp",
+    "X-Forwarded-For",
+    "X-Amzn-Trace-Id",
+    "TraceId",
+    "InvocationId",
+    "LambdaRequestId",
+    "HttpStatusCode",
+    "RequestId",
+    "Operation",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "HostId",
+    "LogGroupName",
+    "LogStreamName",
+    "Success",
+    "Fault",
+    "Error",
+    "Failure",
+    "SuccessLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName",
+    "LogStreamName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Operation",
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Operation",
+     "Region"
+    ],
+    [
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "HostId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "HostId"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Failure",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "AZ": "str",
+    "Path": "str",
+    "OneBox": "bool",
+    "Environment": "str",
+    "Host": "str",
+    "SourceIp": "str",
+    "X-Forwarded-For": "list",
+    "X-Amzn-Trace-Id": "str",
+    "TraceId": "str",
+    "InvocationId": "str",
+    "LambdaRequestId": "str",
+    "HttpStatusCode": "int",
+    "RequestId": "str",
+    "Operation": "str",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "HostId": "str",
+    "LogGroupName": "str",
+    "LogStreamName": "str",
+    "Success": "float",
+    "Fault": "float",
+    "Error": "float",
+    "Failure": "float",
+    "SuccessLatency": "float"
+   }
+  },
+  "ec2/Signin": {
+   "keys": [
+    "_aws",
+    "AZ",
+    "Path",
+    "OneBox",
+    "Environment",
+    "Host",
+    "SourceIp",
+    "X-Forwarded-For",
+    "X-Amzn-Trace-Id",
+    "TraceId",
+    "InvocationId",
+    "LambdaRequestId",
+    "HttpStatusCode",
+    "RequestId",
+    "Operation",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "HostId",
+    "LogGroupName",
+    "LogStreamName",
+    "Success",
+    "Fault",
+    "Error",
+    "Failure",
+    "SuccessLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName",
+    "LogStreamName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Operation",
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Operation",
+     "Region"
+    ],
+    [
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "HostId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "HostId"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Failure",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "AZ": "str",
+    "Path": "str",
+    "OneBox": "bool",
+    "Environment": "str",
+    "Host": "str",
+    "SourceIp": "str",
+    "X-Forwarded-For": "list",
+    "X-Amzn-Trace-Id": "str",
+    "TraceId": "str",
+    "InvocationId": "str",
+    "LambdaRequestId": "str",
+    "HttpStatusCode": "int",
+    "RequestId": "str",
+    "Operation": "str",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "HostId": "str",
+    "LogGroupName": "str",
+    "LogStreamName": "str",
+    "Success": "float",
+    "Fault": "float",
+    "Error": "float",
+    "Failure": "float",
+    "SuccessLatency": "float"
+   }
+  },
+  "ec2/Pay": {
+   "keys": [
+    "_aws",
+    "AZ",
+    "Path",
+    "OneBox",
+    "Environment",
+    "Host",
+    "SourceIp",
+    "X-Forwarded-For",
+    "X-Amzn-Trace-Id",
+    "TraceId",
+    "InvocationId",
+    "LambdaRequestId",
+    "HttpStatusCode",
+    "RequestId",
+    "Operation",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "HostId",
+    "LogGroupName",
+    "LogStreamName",
+    "Success",
+    "Fault",
+    "Error",
+    "Failure",
+    "SuccessLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName",
+    "LogStreamName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Operation",
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Operation",
+     "Region"
+    ],
+    [
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "HostId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "HostId"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Failure",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "AZ": "str",
+    "Path": "str",
+    "OneBox": "bool",
+    "Environment": "str",
+    "Host": "str",
+    "SourceIp": "str",
+    "X-Forwarded-For": "list",
+    "X-Amzn-Trace-Id": "str",
+    "TraceId": "str",
+    "InvocationId": "str",
+    "LambdaRequestId": "str",
+    "HttpStatusCode": "int",
+    "RequestId": "str",
+    "Operation": "str",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "HostId": "str",
+    "LogGroupName": "str",
+    "LogStreamName": "str",
+    "Success": "float",
+    "Fault": "float",
+    "Error": "float",
+    "Failure": "float",
+    "SuccessLatency": "float"
+   }
+  },
+  "ec2/Ride": {
+   "keys": [
+    "_aws",
+    "AZ",
+    "Path",
+    "OneBox",
+    "Environment",
+    "Host",
+    "SourceIp",
+    "X-Forwarded-For",
+    "X-Amzn-Trace-Id",
+    "TraceId",
+    "InvocationId",
+    "LambdaRequestId",
+    "HttpStatusCode",
+    "RequestId",
+    "Operation",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "HostId",
+    "LogGroupName",
+    "LogStreamName",
+    "QueryLatency",
+    "Success",
+    "Fault",
+    "Error",
+    "Failure",
+    "SuccessLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName",
+    "LogStreamName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Operation",
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Operation",
+     "Region"
+    ],
+    [
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "HostId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "HostId"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "QueryLatency",
+     "Unit": "Milliseconds"
+    },
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Failure",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "AZ": "str",
+    "Path": "str",
+    "OneBox": "bool",
+    "Environment": "str",
+    "Host": "str",
+    "SourceIp": "str",
+    "X-Forwarded-For": "list",
+    "X-Amzn-Trace-Id": "str",
+    "TraceId": "str",
+    "InvocationId": "str",
+    "LambdaRequestId": "str",
+    "HttpStatusCode": "int",
+    "RequestId": "str",
+    "Operation": "str",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "HostId": "str",
+    "LogGroupName": "str",
+    "LogStreamName": "str",
+    "QueryLatency": "float",
+    "Success": "float",
+    "Fault": "float",
+    "Error": "float",
+    "Failure": "float",
+    "SuccessLatency": "float"
+   }
+  },
+  "eks/CacheRefresh": {
+   "keys": [
+    "_aws",
+    "HostId",
+    "Operation",
+    "Now",
+    "LastCacheRefresh",
+    "NextCacheUpdateTime",
+    "CacheRefresh",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "LogGroupName",
+    "Fault",
+    "Success",
+    "Error",
+    "SuccessLatency",
+    "TotalLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Region",
+     "AZ-ID",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Region"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    },
+    {
+     "Name": "TotalLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "HostId": "str",
+    "Operation": "str",
+    "Now": "str",
+    "LastCacheRefresh": "str",
+    "NextCacheUpdateTime": "str",
+    "CacheRefresh": "bool",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "LogGroupName": "str",
+    "Fault": "float",
+    "Success": "float",
+    "Error": "float",
+    "SuccessLatency": "float",
+    "TotalLatency": "float"
+   }
+  },
+  "eks/HealthCheck": {
+   "keys": [
+    "_aws",
+    "AZ",
+    "Path",
+    "OneBox",
+    "Environment",
+    "Host",
+    "SourceIp",
+    "TraceId",
+    "HttpStatusCode",
+    "RequestId",
+    "Operation",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "HostId",
+    "LogGroupName",
+    "Success",
+    "Fault",
+    "Error",
+    "Failure",
+    "SuccessLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Operation",
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Operation",
+     "Region"
+    ],
+    [
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "HostId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "HostId"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Failure",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "AZ": "str",
+    "Path": "str",
+    "OneBox": "bool",
+    "Environment": "str",
+    "Host": "str",
+    "SourceIp": "str",
+    "TraceId": "str",
+    "HttpStatusCode": "int",
+    "RequestId": "str",
+    "Operation": "str",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "HostId": "str",
+    "LogGroupName": "str",
+    "Success": "float",
+    "Fault": "float",
+    "Error": "float",
+    "Failure": "float",
+    "SuccessLatency": "float"
+   }
+  },
+  "eks/Home": {
+   "keys": [
+    "_aws",
+    "AZ",
+    "Path",
+    "OneBox",
+    "Environment",
+    "Host",
+    "SourceIp",
+    "X-Forwarded-For",
+    "X-Amzn-Trace-Id",
+    "TraceId",
+    "InvocationId",
+    "LambdaRequestId",
+    "HttpStatusCode",
+    "RequestId",
+    "Operation",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "HostId",
+    "LogGroupName",
+    "Success",
+    "Fault",
+    "Error",
+    "Failure",
+    "SuccessLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Operation",
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Operation",
+     "Region"
+    ],
+    [
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "HostId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "HostId"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Failure",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "AZ": "str",
+    "Path": "str",
+    "OneBox": "bool",
+    "Environment": "str",
+    "Host": "str",
+    "SourceIp": "str",
+    "X-Forwarded-For": "list",
+    "X-Amzn-Trace-Id": "str",
+    "TraceId": "str",
+    "InvocationId": "str",
+    "LambdaRequestId": "str",
+    "HttpStatusCode": "int",
+    "RequestId": "str",
+    "Operation": "str",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "HostId": "str",
+    "LogGroupName": "str",
+    "Success": "float",
+    "Fault": "float",
+    "Error": "float",
+    "Failure": "float",
+    "SuccessLatency": "float"
+   }
+  },
+  "eks/Signin": {
+   "keys": [
+    "_aws",
+    "AZ",
+    "Path",
+    "OneBox",
+    "Environment",
+    "Host",
+    "SourceIp",
+    "X-Forwarded-For",
+    "X-Amzn-Trace-Id",
+    "TraceId",
+    "InvocationId",
+    "LambdaRequestId",
+    "HttpStatusCode",
+    "RequestId",
+    "Operation",
+    "Region",
+    "AZ-ID",
+    "InstanceId",
+    "HostId",
+    "LogGroupName",
+    "Success",
+    "Fault",
+    "Error",
+    "Failure",
+    "SuccessLatency"
+   ],
+   "awsKeys": [
+    "Timestamp",
+    "CloudWatchMetrics",
+    "LogGroupName"
+   ],
+   "namespace": "multi-az-workshop/frontend",
+   "dimensions": [
+    [
+     "Operation",
+     "Region",
+     "AZ-ID"
+    ],
+    [
+     "Operation",
+     "Region"
+    ],
+    [
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Region",
+     "HostId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "InstanceId"
+    ],
+    [
+     "Operation",
+     "Region",
+     "HostId"
+    ]
+   ],
+   "metrics": [
+    {
+     "Name": "Success",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Fault",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Error",
+     "Unit": "Count"
+    },
+    {
+     "Name": "Failure",
+     "Unit": "Count"
+    },
+    {
+     "Name": "SuccessLatency",
+     "Unit": "Milliseconds"
+    }
+   ],
+   "types": {
+    "AZ": "str",
+    "Path": "str",
+    "OneBox": "bool",
+    "Environment": "str",
+    "Host": "str",
+    "SourceIp": "str",
+    "X-Forwarded-For": "list",
+    "X-Amzn-Trace-Id": "str",
+    "TraceId": "str",
+    "InvocationId": "str",
+    "LambdaRequestId": "str",
+    "HttpStatusCode": "int",
+    "RequestId": "str",
+    "Operation": "str",
+    "Region": "str",
+    "AZ-ID": "str",
+    "InstanceId": "str",
+    "HostId": "str",
+    "LogGroupName": "str",
+    "Success": "float",
+    "Fault": "float",
+    "Error": "float",
+    "Failure": "float",
+    "SuccessLatency": "float"
+   }
+  }
+ }
+}
