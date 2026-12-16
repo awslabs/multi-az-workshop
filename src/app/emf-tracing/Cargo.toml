@@ -1,0 +1,14 @@
+[package]
+name = "emf-tracing"
+version = "0.1.0"
+description = "A tracing layer that writes every log event as a CloudWatch EMF record"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+emf = { path = "../emf" }
+serde_json = { version = "1", features = ["preserve_order"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+

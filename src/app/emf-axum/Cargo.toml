@@ -1,0 +1,18 @@
+[package]
+name = "emf-axum"
+version = "0.1.0"
+description = "axum/tower middleware: one CloudWatch EMF record per request, with hooks before and after the handler"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = "0.8"
+emf = { path = "../emf" }
+http = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+tower = "0.5"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tower = { version = "0.5", features = ["util"] }

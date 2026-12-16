@@ -36,7 +36,10 @@ const EKS_POD_NAME: &str = "multi-az-workshop-app-5f7d8c9b6-x7k2p";
 /// The headers the canary sends with every request (as the real records show them), plus the
 /// load balancer's.
 const CANARY_HEADERS: &[(&str, &str)] = &[
-    ("X-Amzn-Trace-Id", "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1"),
+    (
+        "X-Amzn-Trace-Id",
+        "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+    ),
     ("X-Invocation-Id", "1d855246-8eec-48b8-a2f5-977d570dc189"),
     ("X-Lambda-RequestId", "83dc53af-a47d-48f3-8083-6f8cbfa437db"),
     ("X-Forwarded-For", "192.168.2.15"),
@@ -202,12 +205,18 @@ pub fn run(out: &Path) -> anyhow::Result<()> {
 fn build_fakes() -> anyhow::Result<PathBuf> {
     let root = std::env::current_dir()?;
     podman(&[
-        "run", "--rm",
-        "-v", &format!("{}:/src", root.display()),
-        "-v", "maz-contract-cargo:/usr/local/cargo/registry",
-        "-w", "/src",
+        "run",
+        "--rm",
+        "-v",
+        &format!("{}:/src", root.display()),
+        "-v",
+        "maz-contract-cargo:/usr/local/cargo/registry",
+        "-w",
+        "/src",
         RUST,
-        "sh", "-c", "apk add --no-cache musl-dev >/dev/null && cargo build --release -p contract --target-dir /src/target/linux",
+        "sh",
+        "-c",
+        "apk add --no-cache musl-dev >/dev/null && cargo build --release -p contract --target-dir /src/target/linux",
     ])?;
     Ok(root.join("target/linux/release/contract"))
 }
@@ -223,8 +232,15 @@ fn build_app_images() -> anyhow::Result<()> {
         let _ = std::fs::remove_dir_all(&publish);
         let output = publish.join("src");
         let mut args = vec![
-            "publish", "src/app/multi-az-workshop-application.csproj", "--configuration", "Release",
-            "--runtime", "linux-musl-arm64", "--self-contained", "--output", output.to_str().unwrap(),
+            "publish",
+            "src/app/multi-az-workshop-application.csproj",
+            "--configuration",
+            "Release",
+            "--runtime",
+            "linux-musl-arm64",
+            "--self-contained",
+            "--output",
+            output.to_str().unwrap(),
             "-p:PublishReadyToRun=true",
         ];
         if fail {
@@ -232,8 +248,17 @@ fn build_app_images() -> anyhow::Result<()> {
         }
         run_command(Command::new("dotnet").args(&args))?;
         podman(&[
-            "build", "--platform", "linux/arm64", "--tag", &format!("localhost/{APP}:{tag}"),
-            "--build-arg", &format!("BASE={base}"), "--build-arg", "SRC=src", "--file", "build/dockerfile",
+            "build",
+            "--platform",
+            "linux/arm64",
+            "--tag",
+            &format!("localhost/{APP}:{tag}"),
+            "--build-arg",
+            &format!("BASE={base}"),
+            "--build-arg",
+            "SRC=src",
+            "--file",
+            "build/dockerfile",
             publish.to_str().unwrap(),
         ])?;
     }
@@ -243,17 +268,30 @@ fn build_app_images() -> anyhow::Result<()> {
 fn start_pod(fakes_binary: &Path) -> anyhow::Result<()> {
     let _ = podman(&["pod", "rm", "--force", POD]);
     podman(&[
-        "pod", "create", "--name", POD,
-        "-p", &format!("127.0.0.1:{APP_PORT}:5000"),
-        "-p", &format!("127.0.0.1:{CONTROL_PORT}:9000"),
+        "pod",
+        "create",
+        "--name",
+        POD,
+        "-p",
+        &format!("127.0.0.1:{APP_PORT}:5000"),
+        "-p",
+        &format!("127.0.0.1:{CONTROL_PORT}:9000"),
     ])?;
     podman(&["run", "--rm", "--pod", POD, "--cap-add", "NET_ADMIN", ALPINE, "ip", "addr", "add", "169.254.169.254/32", "dev", "lo"])?;
     podman(&["run", "-d", "--pod", POD, "--name", "maz-contract-db", "-e", &format!("POSTGRES_PASSWORD={DB_PASSWORD}"), POSTGRES])?;
     let binary = fakes_binary.canonicalize()?;
     podman(&[
-        "run", "-d", "--pod", POD, "--name", "maz-contract-fakes",
-        "-v", &format!("{}:/contract:ro", binary.display()),
-        ALPINE, "/contract", "fakes",
+        "run",
+        "-d",
+        "--pod",
+        POD,
+        "--name",
+        "maz-contract-fakes",
+        "-v",
+        &format!("{}:/contract:ro", binary.display()),
+        ALPINE,
+        "/contract",
+        "fakes",
     ])?;
     wait_for("Postgres", Duration::from_secs(60), || {
         Ok(podman(&["exec", "maz-contract-db", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]).is_ok())
@@ -278,9 +316,7 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
     let started = Instant::now();
     let result = (|| {
         // Ready: Kestrel is listening and the cache worker has made its first refresh.
-        wait_for("the app", Duration::from_secs(90), || {
-            Ok(podman_output(&["logs", APP])?.contains("Now listening on"))
-        })?;
+        wait_for("the app", Duration::from_secs(90), || Ok(podman_output(&["logs", APP])?.contains("Now listening on")))?;
         wait_for("the first cache refresh", Duration::from_secs(30), || Ok(!cache_refreshes()?.is_empty()))?;
         let startup_seconds = started.elapsed().as_secs_f64();
         let startup_imds = control("GET", "/imds", None)?;
@@ -307,11 +343,8 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
                 json!({"request": request, "response": response, "emf": records})
             })
             .collect::<Vec<_>>();
-        let unmatched: Vec<Value> = emf
-            .iter()
-            .filter(|r| r["RequestId"].is_null() && r["Operation"] != "CacheRefresh")
-            .map(normalize::emf_record)
-            .collect();
+        let unmatched: Vec<Value> =
+            emf.iter().filter(|r| r["RequestId"].is_null() && r["Operation"] != "CacheRefresh").map(normalize::emf_record).collect();
 
         eprintln!("capture:   ready after {startup_seconds:.1} s");
         Ok(json!({
@@ -339,11 +372,8 @@ fn cache_refreshes() -> anyhow::Result<Vec<Value>> {
 /// One request: its description, its normalized response and the response's `X-RequestId`
 /// (which names the request's EMF record).
 fn exchange(request: &Request) -> anyhow::Result<(Value, Value, Option<String>)> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .timeout_global(Some(Duration::from_secs(15)))
-        .build()
-        .into();
+    let agent: ureq::Agent =
+        ureq::Agent::config_builder().http_status_as_error(false).timeout_global(Some(Duration::from_secs(15))).build().into();
     let url = format!("http://127.0.0.1:{APP_PORT}{}", request.path);
     let headers: &[(&str, &str)] = if request.canary_headers { CANARY_HEADERS } else { &[] };
     let mut response = match request.method {
