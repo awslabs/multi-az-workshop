@@ -12,7 +12,6 @@ describe('SSMRandomFaultStack', () => {
   let app: App;
   let parentStack: Stack;
   let latencyExperiments: fis.CfnExperimentTemplate[];
-  let packetLossExperiments: fis.CfnExperimentTemplate[];
 
   beforeEach(() => {
     app = new App();
@@ -32,7 +31,6 @@ describe('SSMRandomFaultStack', () => {
 
     // Create mock FIS experiment templates
     latencyExperiments = [];
-    packetLossExperiments = [];
 
     for (let i = 0; i < 3; i++) {
       const latencyExp = new fis.CfnExperimentTemplate(parentStack, `LatencyExp${i}`, {
@@ -48,18 +46,6 @@ describe('SSMRandomFaultStack', () => {
       });
       latencyExperiments.push(latencyExp);
 
-      const packetLossExp = new fis.CfnExperimentTemplate(parentStack, `PacketLossExp${i}`, {
-        roleArn: 'arn:aws:iam::123456789012:role/FISRole',
-        description: 'Packet loss experiment',
-        actions: {
-          packetLoss: {
-            actionId: 'aws:ssm:send-command',
-          },
-        },
-        targets: {},
-        stopConditions: [{ source: 'none' }],
-      });
-      packetLossExperiments.push(packetLossExp);
     }
   });
 
@@ -67,7 +53,6 @@ describe('SSMRandomFaultStack', () => {
     test('synthesizes without errors', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       expect(() => synthesizeStack(ssmStack)).not.toThrow();
@@ -76,7 +61,6 @@ describe('SSMRandomFaultStack', () => {
     test('creates nested stack resource', () => {
       new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(parentStack);
@@ -85,67 +69,32 @@ describe('SSMRandomFaultStack', () => {
   });
 
   describe('SSM document creation', () => {
-    test('creates three SSM automation documents', () => {
+    test('creates one SSM automation document', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
-      template.resourceCountIs('AWS::SSM::Document', 3);
-    });
-
-    test('creates random fault selection document', () => {
-      const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
-        latencyExperiments,
-        packetLossExperiments,
-      });
-
-      const template = Template.fromStack(ssmStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const randomFaultDoc = documents.find((doc) =>
-        doc.Properties.Content?.parameters?.LatencyExperiments &&
-        doc.Properties.Content?.parameters?.PacketLossExperiments,
-      );
-      expect(randomFaultDoc).toBeDefined();
+      template.resourceCountIs('AWS::SSM::Document', 1);
     });
 
     test('creates add latency document', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
       const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const latencyDoc = documents.find((doc) =>
-        doc.Properties.Content?.parameters?.LatencyExperiments &&
-        !doc.Properties.Content?.parameters?.PacketLossExperiments,
-      );
+      const latencyDoc = documents.find((doc) => doc.Properties.Content?.parameters?.LatencyExperiments);
       expect(latencyDoc).toBeDefined();
     });
 
-    test('creates add packet loss document', () => {
-      const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
-        latencyExperiments,
-        packetLossExperiments,
-      });
-
-      const template = Template.fromStack(ssmStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const packetLossDoc = documents.find((doc) =>
-        doc.Properties.Content?.parameters?.PacketLossExperiments &&
-        !doc.Properties.Content?.parameters?.LatencyExperiments,
-      );
-      expect(packetLossDoc).toBeDefined();
-    });
   });
 
   describe('automation document configuration', () => {
     test('configures documents as Automation type', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -158,7 +107,6 @@ describe('SSMRandomFaultStack', () => {
     test('configures documents with YAML format', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -171,7 +119,6 @@ describe('SSMRandomFaultStack', () => {
     test('configures documents with schema version 0.3', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -184,7 +131,6 @@ describe('SSMRandomFaultStack', () => {
     test('configures documents with Python 3.11 runtime', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -200,7 +146,6 @@ describe('SSMRandomFaultStack', () => {
     test('configures documents with executeScript action', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -213,61 +158,23 @@ describe('SSMRandomFaultStack', () => {
   });
 
   describe('fault injection parameters', () => {
-    test('random fault document has both experiment parameters', () => {
-      const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
-        latencyExperiments,
-        packetLossExperiments,
-      });
-
-      const template = Template.fromStack(ssmStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const randomFaultDoc = documents.find((doc) =>
-        doc.Properties.Content?.parameters?.LatencyExperiments &&
-        doc.Properties.Content?.parameters?.PacketLossExperiments,
-      );
-      expect(randomFaultDoc).toBeDefined();
-      expect(randomFaultDoc.Properties.Content.parameters.LatencyExperiments.type).toBe('StringList');
-      expect(randomFaultDoc.Properties.Content.parameters.PacketLossExperiments.type).toBe('StringList');
-    });
 
     test('latency document has latency experiment parameter', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
       const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const latencyDoc = documents.find((doc) =>
-        doc.Properties.Content?.parameters?.LatencyExperiments &&
-        !doc.Properties.Content?.parameters?.PacketLossExperiments,
-      );
+      const latencyDoc = documents.find((doc) => doc.Properties.Content?.parameters?.LatencyExperiments);
       expect(latencyDoc).toBeDefined();
       expect(latencyDoc.Properties.Content.parameters.LatencyExperiments.type).toBe('StringList');
       expect(latencyDoc.Properties.Content.parameters.LatencyExperiments.minItems).toBe(1);
     });
 
-    test('packet loss document has packet loss experiment parameter', () => {
-      const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
-        latencyExperiments,
-        packetLossExperiments,
-      });
-
-      const template = Template.fromStack(ssmStack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const packetLossDoc = documents.find((doc) =>
-        doc.Properties.Content?.parameters?.PacketLossExperiments &&
-        !doc.Properties.Content?.parameters?.LatencyExperiments,
-      );
-      expect(packetLossDoc).toBeDefined();
-      expect(packetLossDoc.Properties.Content.parameters.PacketLossExperiments.type).toBe('StringList');
-      expect(packetLossDoc.Properties.Content.parameters.PacketLossExperiments.minItems).toBe(1);
-    });
-
     test('documents have default values for experiment parameters', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -278,10 +185,6 @@ describe('SSMRandomFaultStack', () => {
           expect(params.LatencyExperiments.default).toBeDefined();
           expect(Array.isArray(params.LatencyExperiments.default)).toBe(true);
         }
-        if (params.PacketLossExperiments) {
-          expect(params.PacketLossExperiments.default).toBeDefined();
-          expect(Array.isArray(params.PacketLossExperiments.default)).toBe(true);
-        }
       });
     });
   });
@@ -290,7 +193,6 @@ describe('SSMRandomFaultStack', () => {
     test('creates IAM role for SSM automation', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -311,7 +213,6 @@ describe('SSMRandomFaultStack', () => {
     test('creates managed policy for FIS experiment execution', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -331,7 +232,6 @@ describe('SSMRandomFaultStack', () => {
     test('grants permission to start all latency experiments', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -346,10 +246,9 @@ describe('SSMRandomFaultStack', () => {
       expect(fisStatement.Resource.length).toBeGreaterThan(0);
     });
 
-    test('grants permission to start all packet loss experiments', () => {
+    test('grants StartExperiment only on the latency templates and experiments', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -357,37 +256,24 @@ describe('SSMRandomFaultStack', () => {
       const policy = managedPolicies[0];
       const statements = policy.Properties.PolicyDocument.Statement;
       const fisStatement = statements.find((s: any) => s.Action.includes('fis:StartExperiment'));
-      expect(fisStatement.Resource.length).toBeGreaterThan(latencyExperiments.length);
+      // One ARN per latency template, plus experiment/* (StartExperiment needs both resource types).
+      expect(fisStatement.Resource.length).toBe(latencyExperiments.length + 1);
     });
 
-    test('grants CodeDeploy permissions', () => {
+    test('grants no CodeDeploy permissions', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
-      template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
-        PolicyDocument: Match.objectLike({
-          Statement: Match.arrayWith([
-            Match.objectLike({
-              Action: Match.arrayWith([
-                'codedeploy:CreateDeployment',
-                'codedeploy:GetApplicationRevision',
-                'codedeploy:GetDeploymentConfig',
-                'codedeploy:RegisterApplicationRevision',
-              ]),
-              Effect: 'Allow',
-            }),
-          ]),
-        }),
-      });
+      const managedPolicies = findResourcesByType(template, 'AWS::IAM::ManagedPolicy');
+      const actions = managedPolicies[0].Properties.PolicyDocument.Statement.flatMap((st: any) => [].concat(st.Action));
+      expect(actions.filter((a: string) => a.startsWith('codedeploy:'))).toEqual([]);
     });
 
     test('documents reference IAM role', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -402,7 +288,6 @@ describe('SSMRandomFaultStack', () => {
     test('documents define outputs', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -417,7 +302,6 @@ describe('SSMRandomFaultStack', () => {
     test('documents output StartExperiment result', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -432,7 +316,6 @@ describe('SSMRandomFaultStack', () => {
     test('documents have StartExperiment step', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -447,7 +330,6 @@ describe('SSMRandomFaultStack', () => {
     test('StartExperiment step is marked as end', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -461,7 +343,6 @@ describe('SSMRandomFaultStack', () => {
     test('StartExperiment step has handler function', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -475,7 +356,6 @@ describe('SSMRandomFaultStack', () => {
     test('StartExperiment step has Python script', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -491,7 +371,6 @@ describe('SSMRandomFaultStack', () => {
     test('StartExperiment step has input payload', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -505,7 +384,6 @@ describe('SSMRandomFaultStack', () => {
     test('StartExperiment step has output configuration', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
@@ -525,11 +403,10 @@ describe('SSMRandomFaultStack', () => {
     test('creates all required resource types', () => {
       const ssmStack = new SSMRandomFaultStack(parentStack, 'SSMStack', {
         latencyExperiments,
-        packetLossExperiments,
       });
 
       const template = Template.fromStack(ssmStack);
-      template.resourceCountIs('AWS::SSM::Document', 3);
+      template.resourceCountIs('AWS::SSM::Document', 1);
       template.resourceCountIs('AWS::IAM::Role', 1);
       template.resourceCountIs('AWS::IAM::ManagedPolicy', 1);
     });
