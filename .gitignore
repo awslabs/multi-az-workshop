@@ -118,6 +118,7 @@ src/app/output/
 test/app/bin
 test/app/TestResults
 test/app/obj
+/target/
 /test-reports/
 junit.xml
 /coverage/

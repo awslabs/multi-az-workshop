@@ -1,0 +1,1028 @@
+{
+  "platform": "eks",
+  "scenario": "healthy",
+  "image": "normal",
+  "startup": {
+    "cacheRefresh": [
+      {
+        "_aws": {
+          "Timestamp": "<epoch-ms>",
+          "CloudWatchMetrics": [
+            {
+              "Namespace": "multi-az-workshop/frontend",
+              "Metrics": [
+                {
+                  "Name": "Fault",
+                  "Unit": "Count"
+                },
+                {
+                  "Name": "Success",
+                  "Unit": "Count"
+                },
+                {
+                  "Name": "Error",
+                  "Unit": "Count"
+                },
+                {
+                  "Name": "SuccessLatency",
+                  "Unit": "Milliseconds"
+                },
+                {
+                  "Name": "TotalLatency",
+                  "Unit": "Milliseconds"
+                }
+              ],
+              "Dimensions": [
+                [
+                  "Region",
+                  "AZ-ID",
+                  "InstanceId"
+                ],
+                [
+                  "Region",
+                  "AZ-ID"
+                ],
+                [
+                  "Region"
+                ]
+              ]
+            }
+          ],
+          "LogGroupName": "/multi-az-workshop/frontend"
+        },
+        "HostId": "maz-contract",
+        "Operation": "CacheRefresh",
+        "Now": "<timestamp>",
+        "LastCacheRefresh": "0001-01-01T00:00:00.0000Z",
+        "NextCacheUpdateTime": "<timestamp>",
+        "CacheRefresh": true,
+        "Region": "us-east-2",
+        "AZ-ID": "use2-az2",
+        "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+        "LogGroupName": "/multi-az-workshop/frontend",
+        "Fault": 0.0,
+        "Success": 1.0,
+        "Error": 0.0,
+        "SuccessLatency": "<float>",
+        "TotalLatency": "<float>"
+      }
+    ],
+    "imdsCalls": [
+      "PUT /latest/api/token",
+      "GET /latest/dynamic/instance-identity/document",
+      "PUT /latest/api/token",
+      "GET /latest/dynamic/instance-identity/document",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/placement/availability-zone",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/placement/availability-zone",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/placement/availability-zone-id",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/placement/availability-zone-id",
+      "PUT /latest/api/token",
+      "GET /latest/meta-data/instance-id"
+    ]
+  },
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "X-Invocation-Id": "1d855246-8eec-48b8-a2f5-977d570dc189",
+          "X-Lambda-RequestId": "83dc53af-a47d-48f3-8083-6f8cbfa437db",
+          "X-Forwarded-For": "192.168.2.15"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "transfer-encoding": "chunked",
+          "x-amzn-trace-id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "x-invocation-id": "<uuid>",
+          "x-lambda-requestid": "<uuid>",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": {
+          "statusCode": 200,
+          "region": "us-east-2",
+          "azId": "use2-az2",
+          "instanceId": "i-0c0a7ac7c0a7ac7c0",
+          "hostId": "maz-contract"
+        }
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "SuccessLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Operation",
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Operation",
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/health",
+          "OneBox": false,
+          "Environment": "EKS",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "X-Forwarded-For": [
+            "192.168.2.15"
+          ],
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "TraceId": "<traceparent>",
+          "InvocationId": "<uuid>",
+          "LambdaRequestId": "<uuid>",
+          "HttpStatusCode": 200,
+          "RequestId": "<uuid>",
+          "Operation": "HealthCheck",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "maz-contract",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "Success": 1.0,
+          "Fault": 0.0,
+          "Error": 0.0,
+          "Failure": 0.0,
+          "SuccessLatency": "<float>"
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/home",
+        "headers": {
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "X-Invocation-Id": "1d855246-8eec-48b8-a2f5-977d570dc189",
+          "X-Lambda-RequestId": "83dc53af-a47d-48f3-8083-6f8cbfa437db",
+          "X-Forwarded-For": "192.168.2.15"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "transfer-encoding": "chunked",
+          "x-amzn-trace-id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "x-invocation-id": "<uuid>",
+          "x-lambda-requestid": "<uuid>",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": {
+          "statusCode": 200,
+          "region": "us-east-2",
+          "azId": "use2-az2",
+          "instanceId": "i-0c0a7ac7c0a7ac7c0",
+          "hostId": "maz-contract"
+        }
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "SuccessLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Operation",
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Operation",
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/home",
+          "OneBox": false,
+          "Environment": "EKS",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "X-Forwarded-For": [
+            "192.168.2.15"
+          ],
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "TraceId": "<traceparent>",
+          "InvocationId": "<uuid>",
+          "LambdaRequestId": "<uuid>",
+          "HttpStatusCode": 200,
+          "RequestId": "<uuid>",
+          "Operation": "Home",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "maz-contract",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "Success": 1.0,
+          "Fault": 0.0,
+          "Error": 0.0,
+          "Failure": 0.0,
+          "SuccessLatency": "<float>"
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/signin",
+        "headers": {
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "X-Invocation-Id": "1d855246-8eec-48b8-a2f5-977d570dc189",
+          "X-Lambda-RequestId": "83dc53af-a47d-48f3-8083-6f8cbfa437db",
+          "X-Forwarded-For": "192.168.2.15"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "transfer-encoding": "chunked",
+          "x-amzn-trace-id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "x-invocation-id": "<uuid>",
+          "x-lambda-requestid": "<uuid>",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": {
+          "statusCode": 200,
+          "region": "us-east-2",
+          "azId": "use2-az2",
+          "instanceId": "i-0c0a7ac7c0a7ac7c0",
+          "hostId": "maz-contract"
+        }
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "SuccessLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Operation",
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Operation",
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/signin",
+          "OneBox": false,
+          "Environment": "EKS",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "X-Forwarded-For": [
+            "192.168.2.15"
+          ],
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "TraceId": "<traceparent>",
+          "InvocationId": "<uuid>",
+          "LambdaRequestId": "<uuid>",
+          "HttpStatusCode": 200,
+          "RequestId": "<uuid>",
+          "Operation": "Signin",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "maz-contract",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "Success": 1.0,
+          "Fault": 0.0,
+          "Error": 0.0,
+          "Failure": 0.0,
+          "SuccessLatency": "<float>"
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/pay",
+        "headers": {
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "X-Invocation-Id": "1d855246-8eec-48b8-a2f5-977d570dc189",
+          "X-Lambda-RequestId": "83dc53af-a47d-48f3-8083-6f8cbfa437db",
+          "X-Forwarded-For": "192.168.2.15"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "transfer-encoding": "chunked",
+          "x-amzn-trace-id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "x-invocation-id": "<uuid>",
+          "x-lambda-requestid": "<uuid>",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": {
+          "statusCode": 200,
+          "region": "us-east-2",
+          "azId": "use2-az2",
+          "instanceId": "i-0c0a7ac7c0a7ac7c0",
+          "hostId": "maz-contract"
+        }
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "SuccessLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Operation",
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Operation",
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/pay",
+          "OneBox": false,
+          "Environment": "EKS",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "X-Forwarded-For": [
+            "192.168.2.15"
+          ],
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "TraceId": "<traceparent>",
+          "InvocationId": "<uuid>",
+          "LambdaRequestId": "<uuid>",
+          "HttpStatusCode": 200,
+          "RequestId": "<uuid>",
+          "Operation": "Pay",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "maz-contract",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "Success": 1.0,
+          "Fault": 0.0,
+          "Error": 0.0,
+          "Failure": 0.0,
+          "SuccessLatency": "<float>"
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/ride",
+        "headers": {
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "X-Invocation-Id": "1d855246-8eec-48b8-a2f5-977d570dc189",
+          "X-Lambda-RequestId": "83dc53af-a47d-48f3-8083-6f8cbfa437db",
+          "X-Forwarded-For": "192.168.2.15"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "transfer-encoding": "chunked",
+          "x-amzn-trace-id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "x-invocation-id": "<uuid>",
+          "x-lambda-requestid": "<uuid>",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": {
+          "statusCode": 200,
+          "tables": "<array of strings>",
+          "region": "us-east-2",
+          "azId": "use2-az2",
+          "instanceId": "i-0c0a7ac7c0a7ac7c0",
+          "hostId": "maz-contract"
+        }
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "QueryLatency",
+                    "Unit": "Milliseconds"
+                  },
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "SuccessLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Operation",
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Operation",
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/ride",
+          "OneBox": false,
+          "Environment": "EKS",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "X-Forwarded-For": [
+            "192.168.2.15"
+          ],
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "TraceId": "<traceparent>",
+          "InvocationId": "<uuid>",
+          "LambdaRequestId": "<uuid>",
+          "HttpStatusCode": 200,
+          "RequestId": "<uuid>",
+          "Operation": "Ride",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "maz-contract",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "QueryLatency": "<float>",
+          "Success": 1.0,
+          "Fault": 0.0,
+          "Error": 0.0,
+          "Failure": 0.0,
+          "SuccessLatency": "<float>"
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "transfer-encoding": "chunked",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": {
+          "statusCode": 200,
+          "region": "us-east-2",
+          "azId": "use2-az2",
+          "instanceId": "i-0c0a7ac7c0a7ac7c0",
+          "hostId": "maz-contract"
+        }
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "SuccessLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Operation",
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Operation",
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Operation",
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/health",
+          "OneBox": false,
+          "Environment": "EKS",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "TraceId": "<traceparent>",
+          "HttpStatusCode": 200,
+          "RequestId": "<uuid>",
+          "Operation": "HealthCheck",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "maz-contract",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "Success": 1.0,
+          "Fault": 0.0,
+          "Error": 0.0,
+          "Failure": 0.0,
+          "SuccessLatency": "<float>"
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/no-such-route",
+        "headers": {
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "X-Invocation-Id": "1d855246-8eec-48b8-a2f5-977d570dc189",
+          "X-Lambda-RequestId": "83dc53af-a47d-48f3-8083-6f8cbfa437db",
+          "X-Forwarded-For": "192.168.2.15"
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-length": "<int>",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "x-amzn-trace-id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "x-invocation-id": "<uuid>",
+          "x-lambda-requestid": "<uuid>",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": ""
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "ErrorLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/no-such-route",
+          "OneBox": false,
+          "Environment": "EKS",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "X-Forwarded-For": [
+            "192.168.2.15"
+          ],
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "TraceId": "<traceparent>",
+          "InvocationId": "<uuid>",
+          "LambdaRequestId": "<uuid>",
+          "HttpStatusCode": 404,
+          "RequestId": "<uuid>",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "maz-contract",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "Success": 0.0,
+          "Fault": 0.0,
+          "Error": 1.0,
+          "Failure": 0.0,
+          "ErrorLatency": "<float>"
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/health",
+        "headers": {
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "X-Invocation-Id": "1d855246-8eec-48b8-a2f5-977d570dc189",
+          "X-Lambda-RequestId": "83dc53af-a47d-48f3-8083-6f8cbfa437db",
+          "X-Forwarded-For": "192.168.2.15"
+        }
+      },
+      "response": {
+        "status": 405,
+        "headers": {
+          "allow": "GET",
+          "content-length": "<int>",
+          "date": "<http-date>",
+          "server": "Kestrel",
+          "x-amzn-trace-id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "x-invocation-id": "<uuid>",
+          "x-lambda-requestid": "<uuid>",
+          "x-requestid": "<uuid>",
+          "x-server-side-latency": "<int>"
+        },
+        "body": ""
+      },
+      "emf": [
+        {
+          "_aws": {
+            "Timestamp": "<epoch-ms>",
+            "CloudWatchMetrics": [
+              {
+                "Namespace": "multi-az-workshop/frontend",
+                "Metrics": [
+                  {
+                    "Name": "Success",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Fault",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Error",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "Failure",
+                    "Unit": "Count"
+                  },
+                  {
+                    "Name": "ErrorLatency",
+                    "Unit": "Milliseconds"
+                  }
+                ],
+                "Dimensions": [
+                  [
+                    "Region",
+                    "AZ-ID"
+                  ],
+                  [
+                    "Region"
+                  ],
+                  [
+                    "Region",
+                    "InstanceId"
+                  ],
+                  [
+                    "Region",
+                    "HostId"
+                  ]
+                ]
+              }
+            ],
+            "LogGroupName": "/multi-az-workshop/frontend"
+          },
+          "AZ": "us-east-2b",
+          "Path": "/health",
+          "OneBox": false,
+          "Environment": "EKS",
+          "Host": "127.0.0.1:5055",
+          "SourceIp": "<ip>",
+          "X-Forwarded-For": [
+            "192.168.2.15"
+          ],
+          "X-Amzn-Trace-Id": "Self=1-6b22b6e8-6717814075f2e0080e1b71bf;Root=1-6b22b6ae-0ddefaf93c05601537a7e8d1;Parent=187baca60817b059;Sampled=1",
+          "TraceId": "<traceparent>",
+          "InvocationId": "<uuid>",
+          "LambdaRequestId": "<uuid>",
+          "HttpStatusCode": 405,
+          "RequestId": "<uuid>",
+          "Region": "us-east-2",
+          "AZ-ID": "use2-az2",
+          "InstanceId": "i-0c0a7ac7c0a7ac7c0",
+          "HostId": "maz-contract",
+          "LogGroupName": "/multi-az-workshop/frontend",
+          "Success": 0.0,
+          "Fault": 0.0,
+          "Error": 1.0,
+          "Failure": 0.0,
+          "ErrorLatency": "<float>"
+        }
+      ]
+    }
+  ],
+  "imdsCallsDuringRequests": [],
+  "otherEmfRecords": []
+}

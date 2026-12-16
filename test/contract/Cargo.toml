@@ -1,0 +1,15 @@
+[package]
+name = "contract"
+version = "0.1.0"
+description = "Records the web app's observable behaviour (HTTP responses and EMF records) as golden files"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time", "sync"] }
+ureq = { version = "3", default-features = false }
