@@ -104,6 +104,13 @@
     "update": "minor",
     "note": "the app image's base (build/dockerfile)"
   },
+  "RUST_BUILDER": {
+    "kind": "container-image",
+    "image": "public.ecr.aws/docker/library/rust",
+    "version": "1.100.1-alpine3.25",
+    "update": "minor",
+    "note": "the web app's build stage (src/app/rust/Dockerfile BUILDER)"
+  },
   "CLOUDWATCH_AGENT": {
     "kind": "container-image",
     "image": "public.ecr.aws/cloudwatch-agent/cloudwatch-agent",

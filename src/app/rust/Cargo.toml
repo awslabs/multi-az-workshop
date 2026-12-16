@@ -1,0 +1,41 @@
+[package]
+name = "multi-az-workshop-application"
+version = "0.1.0"
+description = "The Wild Rydes front end the workshop's fleet and EKS pods run"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Lab 7's failing deployment: /pay answers 500.
+fail = []
+
+[dependencies]
+anyhow = "1"
+aws-config = { version = "1", default-features = false, features = ["behavior-version-latest", "rt-tokio", "default-https-client"] }
+aws-sdk-secretsmanager = { version = "1", default-features = false, features = ["behavior-version-latest", "rt-tokio", "default-https-client"] }
+axum = { version = "0.8", features = ["tokio", "http1"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+emf = { path = "../emf" }
+emf-axum = { path = "../emf-axum" }
+emf-tracing = { path = "../emf-tracing" }
+http = "1"
+opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry-aws = { version = "0.22", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
+rand = "0.10"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "signal", "sync"] }
+tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] }
+tokio-postgres-rustls = "0.14"
+tower = "0.5"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+tower = { version = "0.5", features = ["util"] }

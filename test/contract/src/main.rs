@@ -9,12 +9,15 @@
 //! - `contract capture [--out <dir>]` (on the laptop): builds the app image as the deploy does,
 //!   runs it in a podman pod with the fakes and a real Postgres, drives every scenario, writes the
 //!   golden files.
+//! - `contract verify` (on the laptop): runs the Rust app through the same scenarios and compares
+//!   it with the golden files, allowing only the differences `verify.rs` lists.
 //! - `contract fakes` (inside the pod): IMDS on 169.254.169.254, the EMF agent on 127.0.0.1:25888,
 //!   Secrets Manager on 127.0.0.1:4566, and a control API on port 9000.
 
 mod capture;
 mod fakes;
 mod normalize;
+mod verify;
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -26,8 +29,9 @@ fn main() -> anyhow::Result<()> {
                 Some(other) => anyhow::bail!("unknown argument: {other}"),
                 None => "test/contract/golden".to_string(),
             };
-            capture::run(std::path::Path::new(&out))
+            capture::capture(std::path::Path::new(&out))
         }
-        _ => anyhow::bail!("usage: contract capture [--out <dir>] | contract fakes"),
+        Some("verify") => verify::run(std::path::Path::new("test/contract/golden")),
+        _ => anyhow::bail!("usage: contract capture [--out <dir>] | contract verify | contract fakes"),
     }
 }

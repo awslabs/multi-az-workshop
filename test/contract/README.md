@@ -16,6 +16,27 @@ send the same ones.
   order, metadata, dimension sets, metrics, JSON types; no identifiers). `cargo test -p contract`
   checks the golden files against it, so a fake that differs from AWS fails there.
 
+## Checking the Rust app against them
+
+```sh
+cargo run -p contract -- verify
+```
+
+builds the Rust app's images (`src/app/rust/Dockerfile`, normal and `--features fail`), runs them
+through the same scenarios, stops each with SIGTERM (its shutdown must send the queued records
+and spans), and compares the result with the golden files. Every difference fails it, except the
+intended ones `src/verify.rs` lists and applies to the C# side first:
+
+- `/health`'s operation is `Health` (the C# action was `HealthCheck`);
+- no `OneBox` property (one-box mode is gone), and the sink's `LogGroupName` / `LogStreamName`
+  only in `_aws`;
+- a database error's response carries the error's message, not the serialized .NET exception
+  with its call stacks; the record's `Exception` holds the whole error chain as text;
+- no `server: Kestrel` header, `Allow: GET,HEAD` on a 405, and body framing (chunked or a length)
+  not compared;
+- IMDS read differently at startup, and never while serving (checked);
+- spans exported to the agent's OTLP receiver (checked: at least one export per scenario).
+
 ## Recording them again
 
 From the repository root, with podman and the .NET SDK:
