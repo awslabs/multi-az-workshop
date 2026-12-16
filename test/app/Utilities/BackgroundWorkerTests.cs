@@ -30,8 +30,10 @@ namespace BAMCIS.MultiAZApp.Tests.Utilities
 
             var backgroundWorker = new BackgroundWorker(mockWorker.Object);
 
-            cts.Cancel();
+            // Since .NET 10, StartAsync runs all of ExecuteAsync on a background thread, so wait for it.
             await backgroundWorker.StartAsync(cts.Token);
+            await backgroundWorker.ExecuteTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await backgroundWorker.StopAsync(CancellationToken.None);
 
             mockWorker.Verify(w => w.DoWork(It.IsAny<CancellationToken>()), Times.Once);
         }

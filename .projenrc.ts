@@ -20,7 +20,7 @@ const project = new CreWorkshopStudio({
       name: 'Install dotnet',
       // Its version: build/versions.json SETUP_DOTNET (the step is written pinned to that commit).
       uses: 'actions/setup-dotnet',
-      with: { 'dotnet-version': '9.0' },
+      with: { 'dotnet-version': '10.0' },
     }],
   },
   devDeps: [
