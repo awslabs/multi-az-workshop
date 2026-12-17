@@ -359,7 +359,7 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       expect(recoverStep.isEnd).toBe(true);
     });
 
-    test('EvacuateAZ step uses Python 3.8 runtime', () => {
+    test('EvacuateAZ step uses python3.12, the newest aws:executeScript supports', () => {
       const s3Stack = new SelfManagedHttpEndpointS3Stack(parentStack, 'S3Stack', {
         availabilityZoneIds,
       });
@@ -368,7 +368,7 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
       const mainSteps = document.Properties.Content.mainSteps;
       const evacuateStep = mainSteps.find((s: any) => s.name === 'EvacuateAZ');
-      expect(evacuateStep.inputs.Runtime).toBe('python3.8');
+      expect(evacuateStep.inputs.Runtime).toBe('python3.12');
     });
 
     test('EvacuateAZ step has Python script', () => {
