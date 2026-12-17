@@ -286,6 +286,29 @@ describe('EKSApplication', () => {
       assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
     });
 
+    test("gives the agent sidecar its node's name, as K8S_NODE_NAME (k8sattributes) and HOST_NAME (eks detector)", () => {
+      const manifest = JSON.stringify(resourceOf(application.deployment).Properties.Manifest);
+      for (const name of ['K8S_NODE_NAME', 'HOST_NAME']) {
+        expect(manifest).toContain(`{\\"name\\":\\"${name}\\",\\"valueFrom\\":{\\"fieldRef\\":{\\"fieldPath\\":\\"spec.nodeName\\"}}}`);
+      }
+    });
+
+    test("binds the app's service account to read-only pods, namespaces and ReplicaSets (k8sattributes)", () => {
+      const raw = resourceOf(application.agentClusterRole).Properties.Manifest;
+      const [role, binding] = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw));
+      expect(role.kind).toBe('ClusterRole');
+      expect(role.rules).toEqual([
+        { apiGroups: [''], resources: ['pods', 'namespaces'], verbs: ['get', 'watch', 'list'] },
+        { apiGroups: ['apps'], resources: ['replicasets'], verbs: ['get', 'watch', 'list'] },
+      ]);
+      expect(binding.kind).toBe('ClusterRoleBinding');
+      expect(binding.roleRef).toEqual({ kind: 'ClusterRole', name: role.metadata.name, apiGroup: 'rbac.authorization.k8s.io' });
+      expect(binding.subjects).toEqual([{ kind: 'ServiceAccount', name: 'test-app-sa', namespace: 'test-app' }]);
+      // The pods start only once their service account can read
+      expect(resourceOf(application.deployment).DependsOn)
+        .toContain(stack.getLogicalId(application.agentClusterRole.node.findChild('Resource').node.defaultChild as cdk.CfnElement));
+    });
+
     test("gives the agent sidecar the cluster's name, so its OpenTelemetry pipeline needs no EC2 tag lookup", () => {
       const manifest = JSON.stringify(resourceOf(application.deployment).Properties.Manifest);
       // The env entry, then the cluster's name: the cluster's Ref (a token in the manifest's join).

@@ -59,6 +59,12 @@ export class EKSApplication extends Construct {
   /** The app's Deployment: the app and its CloudWatch agent sidecar */
   public readonly deployment: eks.KubernetesManifest;
 
+  /**
+   * The read access the agent sidecar's Kubernetes metadata lookup needs (a ClusterRole and its
+   * binding to the app's service account)
+   */
+  public readonly agentClusterRole: eks.KubernetesManifest;
+
   constructor(scope: Construct, id: string, props: EKSApplicationProps) {
     super(scope, id);
 
@@ -203,6 +209,37 @@ export class EKSApplication extends Construct {
     });
 
     podIdentity.node.addDependency(appServiceAccount);
+
+    // In a pod that can reach the Kubernetes API, the agent's `opentelemetry` section runs in
+    // Kubernetes mode: its pipelines add the k8sattributes processor, which tags each span with its
+    // pod, namespace and workload. That processor watches pods and namespaces across the cluster,
+    // and ReplicaSets for the deployment name (the agent's watch_replicaset defaults to true): the
+    // processor's documented RBAC for cluster-scoped use, read-only (opentelemetry-collector-contrib
+    // processor/k8sattributesprocessor README, "Role-based access control"; the agent's
+    // translator/translate/otel/processor/k8sattributesprocessor). The classic `traces` section the
+    // agent ran before had no such processor.
+    const agentClusterRole = this.agentClusterRole = new eks.KubernetesManifest(this, 'AgentClusterRole', {
+      cluster: props.cluster,
+      manifest: [
+        {
+          apiVersion: 'rbac.authorization.k8s.io/v1',
+          kind: 'ClusterRole',
+          metadata: { name: `${props.namespace}-cloudwatch-agent` },
+          rules: [
+            { apiGroups: [''], resources: ['pods', 'namespaces'], verbs: ['get', 'watch', 'list'] },
+            { apiGroups: ['apps'], resources: ['replicasets'], verbs: ['get', 'watch', 'list'] },
+          ],
+        },
+        {
+          apiVersion: 'rbac.authorization.k8s.io/v1',
+          kind: 'ClusterRoleBinding',
+          metadata: { name: `${props.namespace}-cloudwatch-agent` },
+          subjects: [{ kind: 'ServiceAccount', name: sa, namespace: props.namespace }],
+          roleRef: { kind: 'ClusterRole', name: `${props.namespace}-cloudwatch-agent`, apiGroup: 'rbac.authorization.k8s.io' },
+        },
+      ],
+    });
+    agentClusterRole.node.addDependency(appServiceAccount);
 
     // Create service
     const appService = new eks.KubernetesManifest(this, 'AppService', {
@@ -419,6 +456,20 @@ export class EKSApplication extends Construct {
                         name: 'K8S_CLUSTER_NAME',
                         value: props.cluster.clusterName,
                       },
+                      {
+                        // The node the k8sattributes processor watches pods on: its filter is
+                        // `node_from_env_var: K8S_NODE_NAME`, and the agent's config translator
+                        // refuses the config when the variable is unset.
+                        name: 'K8S_NODE_NAME',
+                        valueFrom: { fieldRef: { fieldPath: 'spec.nodeName' } },
+                      },
+                      {
+                        // The node the eks resource detector reads (`node_from_env_var: HOST_NAME`
+                        // in the agent's resourcedetection config), as the CloudWatch Observability
+                        // add-on sets it.
+                        name: 'HOST_NAME',
+                        valueFrom: { fieldRef: { fieldPath: 'spec.nodeName' } },
+                      },
                     ],
                     resources: {
                       limits: {
@@ -463,6 +514,7 @@ export class EKSApplication extends Construct {
     appDeployment.node.addDependency(istioVirtualService);
     appDeployment.node.addDependency(podIdentity);
     appDeployment.node.addDependency(agentConfigMap);
+    appDeployment.node.addDependency(agentClusterRole);
     appDeployment.node.addDependency(appContainer.ready);
     appDeployment.node.addDependency(cwAgentContainer.ready);
     (appDeployment.node.findChild('Resource').node.defaultChild as cdk.CfnResource).addPropertyOverride(
