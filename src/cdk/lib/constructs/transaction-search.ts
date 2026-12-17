@@ -17,9 +17,12 @@ export interface TransactionSearchProps {
 /**
  * Turns on X-Ray Transaction Search in the account and region: the app's spans reach X-Ray only
  * through its OTLP endpoint (the CloudWatch agent's OpenTelemetry section), which takes spans only
- * once Transaction Search is on. The setting is the account's, not the stack's: the stack creating
- * it fails where it is already on, and deleting the stack turns it off (the aws/spans log group
- * stays). See "Using Transaction Search with CloudFormation" in the CloudWatch user guide.
+ * once Transaction Search is on. The setting is the account's, not the stack's, as the workshop's
+ * deploys showed (us-east-2, Dec 2026): a create where it is already on succeeds, and deleting the
+ * stack leaves it on (`aws xray get-trace-segment-destination` still says XRay, ACTIVE). The
+ * stack's Logs resource policy does go with the stack, so X-Ray can write spans to aws/spans again
+ * only once a stack creates it again. See "Using Transaction Search with CloudFormation" in the
+ * CloudWatch user guide.
  */
 export class TransactionSearch extends Construct {
   public readonly config: xray.CfnTransactionSearchConfig;
