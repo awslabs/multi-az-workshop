@@ -45,6 +45,11 @@ export class Istio extends Construct {
    */
   public readonly waitableNode: IDependable;
 
+  /**
+   * The Helm releases, in install order: base, then istiod and the CNI
+   */
+  public readonly charts: { readonly base: eks.HelmChart; readonly istiod: eks.HelmChart; readonly cni: eks.HelmChart };
+
   constructor(scope: Construct, id: string, props: IstioProps) {
     super(scope, id);
 
@@ -187,5 +192,6 @@ export class Istio extends Construct {
     }
     
     this.waitableNode = cni;
+    this.charts = { base: baseChart, istiod, cni };
   }
 }

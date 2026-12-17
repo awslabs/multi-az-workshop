@@ -30,7 +30,9 @@ const CONTROL_PORT: u16 = 9055;
 const ALPINE: &str = "public.ecr.aws/docker/library/alpine:3.25.0";
 const POSTGRES: &str = "public.ecr.aws/docker/library/postgres:17-alpine";
 const RUST: &str = "public.ecr.aws/docker/library/rust:1-alpine";
-const DB_PASSWORD: &str = "contract";
+/// Distinctive, so a leak of either into a response or a record is found by searching for it.
+const DB_PASSWORD: &str = "pw-7f3a9c1e5b";
+const WRONG_PASSWORD: &str = "pw-wrong-2d8e6a";
 const SECRET_ID: &str = "contract-db-secret";
 const EKS_POD_NAME: &str = "multi-az-workshop-app-5f7d8c9b6-x7k2p";
 /// Where the test certificates are (written by `tls_files`, mounted read-only into the pod).
@@ -96,6 +98,8 @@ enum Secret {
     Database { port: u16 },
     /// GetSecretValue answers ResourceNotFoundException.
     NotFound,
+    /// The database's secret with a password the database refuses.
+    WrongPassword,
 }
 
 impl Secret {
@@ -112,6 +116,14 @@ impl Secret {
             })
             .to_string(),
             Secret::NotFound => String::new(),
+            Secret::WrongPassword => json!({
+                "host": "127.0.0.1",
+                "port": 5432,
+                "username": "postgres",
+                "password": WRONG_PASSWORD,
+                "dbname": "postgres",
+            })
+            .to_string(),
         }
     }
 }
@@ -186,6 +198,16 @@ fn scenarios(platform: Platform) -> Vec<Scenario> {
         image: "normal",
         ca: UNTRUSTED_CA,
         secret: Secret::Database { port: 5432 },
+        secret_id: Some(SECRET_ID),
+        requests: vec![get("/ride")],
+    });
+    // The database refuses the password: the error names the user, which must not reach the
+    // response or the record.
+    list.push(Scenario {
+        name: "database-credentials-refused",
+        image: "normal",
+        ca: TRUSTED_CA,
+        secret: Secret::WrongPassword,
         secret_id: Some(SECRET_ID),
         requests: vec![get("/ride")],
     });
@@ -320,6 +342,9 @@ fn start_pod(fakes_binary: &Path) -> anyhow::Result<()> {
         "maz-contract-db",
         "-e",
         &format!("POSTGRES_PASSWORD={DB_PASSWORD}"),
+        // A password on every connection, as Aurora asks (the image trusts 127.0.0.1 by default).
+        "-e",
+        "POSTGRES_INITDB_ARGS=--auth=scram-sha-256",
         "-v",
         &format!("{}:/contract-tls:ro", tls.display()),
         "--entrypoint",
@@ -392,6 +417,7 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
         sleep(Duration::from_secs(2));
         let emf: Vec<Value> = serde_json::from_value(control("GET", "/emf", None)?)?;
         let request_imds = control("GET", "/imds", None)?;
+        let raw_responses: Vec<String> = exchanges.iter().map(|(_, response, _)| response.to_string()).collect();
 
         let exchanges = exchanges
             .into_iter()
@@ -412,6 +438,10 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
         podman(&["stop", "--time", "15", APP])?;
         let after_stop: Vec<Value> = emf_records()?;
         let records_after_requests = after_stop.len();
+        // Every response and every record (request, cache, log), before normalization.
+        let everything =
+            format!("{} {} {}", raw_responses.join(" "), serde_json::to_string(&after_stop)?, serde_json::to_string(&startup)?);
+        let password_leaks = [DB_PASSWORD, WRONG_PASSWORD].iter().filter(|p| everything.contains(*p)).count();
         let otlp_exports = control("GET", "/otlp", None)?.as_array().map(Vec::len).unwrap_or(0);
         eprintln!(
             "capture:   ready after {startup_seconds:.1} s; {otlp_exports} OTLP exports, {records_after_requests} EMF records by exit"
@@ -427,6 +457,7 @@ fn run_scenario(platform: Platform, scenario: &Scenario) -> anyhow::Result<Value
             "exchanges": exchanges,
             "imdsCallsDuringRequests": request_imds,
             "otlpExports": otlp_exports,
+            "passwordLeaks": password_leaks,
             "otherEmfRecords": unmatched,
         }))
     })();

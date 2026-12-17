@@ -34,12 +34,25 @@ export interface OperationLogQueriesProps {
 /**
  * Creates CloudWatch Insights query definitions for an operation
  */
+/** One scope's three queries: every request, the high-latency ones, the faults. */
+export interface LogQuerySet {
+  readonly requests: logs.QueryDefinition;
+  readonly highLatencyRequests: logs.QueryDefinition;
+  readonly faults: logs.QueryDefinition;
+}
+
 export class OperationLogQueries extends Construct {
+  /** The queries across the region */
+  public readonly regional: LogQuerySet;
+
+  /** The queries for each availability zone, by its ID (`use2-az1`) */
+  public readonly perAvailabilityZone: Readonly<Record<string, LogQuerySet>>;
+
   constructor(scope: Construct, id: string, props: OperationLogQueriesProps) {
     super(scope, id);
 
     // Regional request log query
-    new logs.QueryDefinition(this, props.operation.operationName + 'RequestsLogQuery', {
+    const regionalRequests = new logs.QueryDefinition(this, props.operation.operationName + 'RequestsLogQuery', {
       logGroups: props.logGroups,
       queryDefinitionName:
         cdk.Fn.ref('AWS::Region') + '-' + props.operation.operationName.toLowerCase() + '-requests' + props.nameSuffix,
@@ -52,7 +65,7 @@ export class OperationLogQueries extends Construct {
     });
 
     // Regional high latency log query
-    new logs.QueryDefinition(this, props.operation.operationName + 'HighLatencyRequestsLogQuery', {
+    const regionalHighLatency = new logs.QueryDefinition(this, props.operation.operationName + 'HighLatencyRequestsLogQuery', {
       logGroups: props.logGroups,
       queryDefinitionName:
         cdk.Fn.ref('AWS::Region') +
@@ -72,7 +85,7 @@ export class OperationLogQueries extends Construct {
     });
 
     // Regional fault log query
-    new logs.QueryDefinition(this, props.operation.operationName + 'FaultLogQuery', {
+    const regionalFaults = new logs.QueryDefinition(this, props.operation.operationName + 'FaultLogQuery', {
       logGroups: props.logGroups,
       queryDefinitionName:
         cdk.Fn.ref('AWS::Region') + '-' + props.operation.operationName + '-faults' + props.nameSuffix,
@@ -84,12 +97,15 @@ export class OperationLogQueries extends Construct {
       }),
     });
 
+    this.regional = { requests: regionalRequests, highLatencyRequests: regionalHighLatency, faults: regionalFaults };
+
     // Per-AZ queries
+    const perAvailabilityZone: Record<string, LogQuerySet> = {};
     for (let i = 0; i < props.availabilityZoneIds.length; i++) {
       const azId = props.availabilityZoneIds[i];
 
       // AZ request log query
-      new logs.QueryDefinition(this, props.operation.operationName + 'az' + i + 'AZRequestsLogQuery', {
+      const requests = new logs.QueryDefinition(this, props.operation.operationName + 'az' + i + 'AZRequestsLogQuery', {
         logGroups: props.logGroups,
         queryDefinitionName: azId + '-' + props.operation.operationName + '-requests' + props.nameSuffix,
         queryString: new logs.QueryString({
@@ -101,7 +117,7 @@ export class OperationLogQueries extends Construct {
       });
 
       // AZ high latency log query
-      new logs.QueryDefinition(this, props.operation.operationName + 'az' + i + 'HighLatencyLogQuery', {
+      const highLatencyRequests = new logs.QueryDefinition(this, props.operation.operationName + 'az' + i + 'HighLatencyLogQuery', {
         logGroups: props.logGroups,
         queryDefinitionName: azId + '-' + props.operation.operationName + '-high-latency-requests' + props.nameSuffix,
         queryString: new logs.QueryString({
@@ -117,7 +133,7 @@ export class OperationLogQueries extends Construct {
       });
 
       // AZ fault log query
-      new logs.QueryDefinition(this, props.operation.operationName + 'az' + i + 'FaultLogQuery', {
+      const faults = new logs.QueryDefinition(this, props.operation.operationName + 'az' + i + 'FaultLogQuery', {
         logGroups: props.logGroups,
         queryDefinitionName: azId + '-' + props.operation.operationName + '-faults' + props.nameSuffix,
         queryString: new logs.QueryString({
@@ -131,6 +147,8 @@ export class OperationLogQueries extends Construct {
           sort: '@timestamp',
         }),
       });
+      perAvailabilityZone[azId] = { requests, highLatencyRequests, faults };
     }
+    this.perAvailabilityZone = perAvailabilityZone;
   }
 }

@@ -87,6 +87,27 @@ export class EKSCluster extends Construct {
   public readonly workloadCapacity: IDependable;
 
   /**
+   * The worker nodes' ingress from each other (pod to pod across nodes)
+   */
+  public readonly workerPeerIngress: ec2.CfnSecurityGroupIngress;
+
+  /**
+   * The worker nodes' ingress from the cluster security group: the control plane's (and the
+   * kubectl Lambda's) calls to the nodes, the AWS Load Balancer Controller's webhook among them
+   */
+  public readonly controlPlaneIngress: ec2.CfnSecurityGroupIngress;
+
+  /**
+   * The managed node group
+   */
+  public readonly nodegroup: eks.Nodegroup;
+
+  /**
+   * The EKS Pod Identity agent add-on (the controllers' and the app's AWS credentials)
+   */
+  public readonly podIdentityAgent: eks.Addon;
+
+  /**
    * The Amazon CloudWatch Observability add-on: the CloudWatch agent on every node, which takes
    * the pods' EMF records and their OTLP spans at the `cloudwatch-agent` Service in the
    * `amazon-cloudwatch` namespace (routed to the agent on the sender's node)
@@ -111,7 +132,7 @@ export class EKSCluster extends Construct {
       ec2.Port.tcp(5000)
     );
 
-    const workerPeerIngress = new ec2.CfnSecurityGroupIngress(
+    const workerPeerIngress = this.workerPeerIngress = new ec2.CfnSecurityGroupIngress(
       this,
       "WorkerPeerSecurityGroupIngress",
       {
@@ -287,7 +308,7 @@ export class EKSCluster extends Construct {
 
     // Workers need to allow ingress from the Lambda kubectl function
     // to configure AWS load balancer controller and target groups
-    const controlPlaneIngress = new ec2.CfnSecurityGroupIngress(this,
+    const controlPlaneIngress = this.controlPlaneIngress = new ec2.CfnSecurityGroupIngress(this,
       "LambdaKubectlIngressRule",
       {
         sourceSecurityGroupId: cluster.clusterSecurityGroupId,
@@ -319,7 +340,7 @@ export class EKSCluster extends Construct {
     });
 
     // Create managed node group
-    const nodegroup = cluster.addNodegroupCapacity('ManagedNodeGroup', {
+    const nodegroup = this.nodegroup = cluster.addNodegroupCapacity('ManagedNodeGroup', {
       amiType:
         props.cpuArch === InstanceArchitecture.ARM_64
           ? eks.NodegroupAmiType.AL2023_ARM_64_STANDARD
@@ -358,7 +379,7 @@ export class EKSCluster extends Construct {
     const kubeProxy = addon('KubeProxyAddOn', 'KUBE_PROXY', [vpcCni]);
     // CoreDNS's pods need nodes to schedule on.
     const coreDns = addon('CoreDnsAddOn', 'COREDNS', [kubeProxy, nodegroup]);
-    const podIdentityAgent = addon('PodIdentityAgentAddOn', 'POD_IDENTITY_AGENT', []);
+    const podIdentityAgent = this.podIdentityAgent = addon('PodIdentityAgentAddOn', 'POD_IDENTITY_AGENT', []);
 
     // The CloudWatch agent, as AWS runs it on EKS: the add-on owns its Kubernetes settings and
     // access (the node name, the cluster name, the RBAC its OpenTelemetry pipeline's Kubernetes

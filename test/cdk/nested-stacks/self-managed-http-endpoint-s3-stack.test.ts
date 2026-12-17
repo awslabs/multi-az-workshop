@@ -4,7 +4,7 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import { SelfManagedHttpEndpointS3Stack } from '../../../src/cdk/lib/nested-stacks/self-managed-http-endpoint-s3-stack';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, logicalIdOf, resourceOf } from '../../helpers/stack-helpers';
 
 describe('SelfManagedHttpEndpointS3Stack', () => {
   let app: App;
@@ -53,9 +53,7 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const buckets = findResourcesByType(template, 'AWS::S3::Bucket');
-      expect(buckets.length).toBe(1);
-      expect(buckets[0].DeletionPolicy).toBe('Delete');
+      expect(resourceOf(template, s3Stack, s3Stack.bucket).DeletionPolicy).toBe('Delete');
     });
 
     test('configures bucket with bucket owner enforced ownership', () => {
@@ -161,9 +159,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const bucketPolicies = findResourcesByType(template, 'AWS::S3::BucketPolicy');
-      expect(bucketPolicies.length).toBe(1);
-      expect(bucketPolicies[0].Properties.Bucket).toBeDefined();
+      const bucketPolicy = resourceOf(template, s3Stack, s3Stack.bucket.policy!);
+      expect(bucketPolicy.Properties.Bucket).toEqual({ Ref: logicalIdOf(s3Stack, s3Stack.bucket) });
     });
   });
 
@@ -219,9 +216,7 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const managedPolicies = findResourcesByType(template, 'AWS::IAM::ManagedPolicy');
-      expect(managedPolicies.length).toBe(1);
-      const policy = managedPolicies[0];
+      const policy = resourceOf(template, s3Stack, s3Stack.runbookPolicy);
       const statements = policy.Properties.PolicyDocument.Statement;
       expect(statements.length).toBeGreaterThan(0);
       const s3Statement = statements.find((s: any) =>
@@ -237,10 +232,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const roles = findResourcesByType(template, 'AWS::IAM::Role');
-      expect(roles.length).toBe(1);
-      expect(roles[0].Properties.ManagedPolicyArns).toBeDefined();
-      expect(Array.isArray(roles[0].Properties.ManagedPolicyArns)).toBe(true);
+      const role = resourceOf(template, s3Stack, s3Stack.runbookRole);
+      expect(role.Properties.ManagedPolicyArns).toEqual([{ Ref: logicalIdOf(s3Stack, s3Stack.runbookPolicy) }]);
     });
   });
 
@@ -282,9 +275,7 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      expect(documents.length).toBe(1);
-      expect(documents[0].Properties.Content.schemaVersion).toBe('0.3');
+      expect(resourceOf(template, s3Stack, s3Stack.automationDocument).Properties.Content.schemaVersion).toBe('0.3');
     });
 
     test('document references IAM role', () => {
@@ -293,8 +284,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      expect(documents[0].Properties.Content.assumeRole).toBeDefined();
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      expect(document.Properties.Content.assumeRole).toBeDefined();
     });
   });
 
@@ -305,8 +296,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const params = documents[0].Properties.Content.parameters;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const params = document.Properties.Content.parameters;
       expect(params.AZ).toBeDefined();
       expect(params.AZ.type).toBe('String');
       expect(params.AZ.allowedValues).toEqual(availabilityZoneIds);
@@ -318,8 +309,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const params = documents[0].Properties.Content.parameters;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const params = document.Properties.Content.parameters;
       expect(params.IsHealthy).toBeDefined();
       expect(params.IsHealthy.type).toBe('String');
       expect(params.IsHealthy.allowedValues).toEqual(['true', 'false']);
@@ -333,8 +324,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const decideStep = mainSteps.find((s: any) => s.name === 'DecideAction');
       expect(decideStep).toBeDefined();
       expect(decideStep.action).toBe('aws:branch');
@@ -346,8 +337,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const evacuateStep = mainSteps.find((s: any) => s.name === 'EvacuateAZ');
       expect(evacuateStep).toBeDefined();
       expect(evacuateStep.action).toBe('aws:executeScript');
@@ -360,8 +351,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const recoverStep = mainSteps.find((s: any) => s.name === 'RecoverAZ');
       expect(recoverStep).toBeDefined();
       expect(recoverStep.action).toBe('aws:executeAwsApi');
@@ -374,8 +365,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const evacuateStep = mainSteps.find((s: any) => s.name === 'EvacuateAZ');
       expect(evacuateStep.inputs.Runtime).toBe('python3.8');
     });
@@ -386,8 +377,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const evacuateStep = mainSteps.find((s: any) => s.name === 'EvacuateAZ');
       expect(evacuateStep.inputs.Script).toBeDefined();
     });
@@ -398,8 +389,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const evacuateStep = mainSteps.find((s: any) => s.name === 'EvacuateAZ');
       expect(evacuateStep.inputs.InputPayload).toBeDefined();
       expect(evacuateStep.inputs.InputPayload.AZ).toBeDefined();
@@ -412,8 +403,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const recoverStep = mainSteps.find((s: any) => s.name === 'RecoverAZ');
       expect(recoverStep.inputs.Service).toBe('s3');
       expect(recoverStep.inputs.Api).toBe('DeleteObject');
@@ -425,8 +416,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const mainSteps = documents[0].Properties.Content.mainSteps;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const mainSteps = document.Properties.Content.mainSteps;
       const recoverStep = mainSteps.find((s: any) => s.name === 'RecoverAZ');
       expect(recoverStep.inputs.Bucket).toBeDefined();
       expect(recoverStep.inputs.Key).toBe('{{AZ}}');
@@ -441,8 +432,8 @@ describe('SelfManagedHttpEndpointS3Stack', () => {
       });
 
       const template = Template.fromStack(s3Stack);
-      const documents = findResourcesByType(template, 'AWS::SSM::Document');
-      const params = documents[0].Properties.Content.parameters;
+      const document = resourceOf(template, s3Stack, s3Stack.automationDocument);
+      const params = document.Properties.Content.parameters;
       expect(params.AZ.allowedValues).toEqual(customAzIds);
     });
   });

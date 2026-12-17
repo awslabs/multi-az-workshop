@@ -17,7 +17,7 @@ import {
   ecrImportArtifacts,
 } from '../../helpers/assertion-helpers';
 import { createMockVpc } from '../../helpers/mock-factories';
-import { synthesizeStack } from '../../helpers/stack-helpers';
+import { resourceOf, synthesizeStack } from '../../helpers/stack-helpers';
 import { createTestApp, createTestStack } from '../../helpers/test-fixtures';
 
 describe('EKSApplication', () => {
@@ -30,13 +30,6 @@ describe('EKSApplication', () => {
   let assetsBucket: s3.Bucket;
   let sharedTemplate: any;
   let application: EKSApplication;
-
-  /** The template resource a construct synthesizes to (down its default children). */
-  const resourceOf = (construct: { node: any }): any => {
-    let cfn: any = construct;
-    while (cfn && !(cfn instanceof cdk.CfnElement)) cfn = cfn.node.defaultChild;
-    return sharedTemplate.toJSON().Resources[stack.getLogicalId(cfn)];
-  };
 
   // Create shared resources once for all tests
   beforeAll(() => {
@@ -109,7 +102,7 @@ describe('EKSApplication', () => {
       });
     });
     test('loads only the app image, tagged with its content hash (the agents are the add-on\'s)', () => {
-      const { artifacts } = ecrImportArtifacts(sharedTemplate);
+      const { artifacts } = ecrImportArtifacts(sharedTemplate, stack, ecrImport);
       expect(artifacts).toHaveLength(1);
       expect(artifacts[0].tag).toMatch(/^[0-9a-f]{64}$/);
     });
@@ -259,7 +252,7 @@ describe('EKSApplication', () => {
 
     test("runs only the app (no agent sidecar), sending EMF and spans to the add-on's agent Service", () => {
       // The manifest is a Fn::Join of JSON text and tokens: each token becomes TOKEN.
-      const raw = resourceOf(application.deployment).Properties.Manifest;
+      const raw = resourceOf(sharedTemplate, stack, application.deployment).Properties.Manifest;
       const text = typeof raw === 'string' ? raw
         : raw['Fn::Join'][1].map((part: any) => (typeof part === 'string' ? part : 'TOKEN')).join('');
       const [deployment] = JSON.parse(text);

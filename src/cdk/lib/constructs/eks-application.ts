@@ -56,6 +56,11 @@ export class EKSApplication extends Construct {
    */
   public readonly appTargetGroup: elbv2.IApplicationTargetGroup;
 
+  /**
+   * The app's namespace
+   */
+  public readonly namespace: eks.KubernetesManifest;
+
   /** The pods' IAM role (EKS Pod Identity): the app's and the CloudWatch agent's AWS access */
   public readonly podRole: iam.Role;
 
@@ -108,7 +113,7 @@ export class EKSApplication extends Construct {
     });
 
     // Create namespace
-    const appNamespace = new eks.KubernetesManifest(this, 'AppNamespace', {
+    const appNamespace = this.namespace = new eks.KubernetesManifest(this, 'AppNamespace', {
       cluster: props.cluster,
       manifest: [
         {

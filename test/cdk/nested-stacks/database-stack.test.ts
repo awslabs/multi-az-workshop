@@ -4,13 +4,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { App, Stack } from 'aws-cdk-lib';
-import { Template, Match } from 'aws-cdk-lib/assertions';
+import { Template } from 'aws-cdk-lib/assertions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import { IPAddressType } from '../../../src/cdk/lib/constructs/ip-address-type';
 import { VpcIpV6, IVpcIpV6 } from '../../../src/cdk/lib/constructs/vpc-ipv6-construct';
 import { DatabaseStack } from '../../../src/cdk/lib/nested-stacks/database-stack';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, getResourceProperties, logicalIdOf, resourceOf } from '../../helpers/stack-helpers';
 
 // Load versions from build configuration
 const versionsPath = path.join(process.cwd(), 'build', 'versions.json');
@@ -106,9 +106,7 @@ describe('DatabaseStack', () => {
       const dbStack = new DatabaseStack(parentStack, 'DatabaseStack', { vpc, version: postgresVersion });
       const template = Template.fromStack(dbStack);
 
-      const clusters = findResourcesByType(template, 'AWS::RDS::DBCluster');
-      expect(clusters.length).toBe(1);
-      expect(clusters[0].DeletionPolicy).toBe('Delete');
+      expect(resourceOf(template, dbStack, dbStack.database).DeletionPolicy).toBe('Delete');
     });
   });
 
@@ -117,11 +115,10 @@ describe('DatabaseStack', () => {
       const dbStack = new DatabaseStack(parentStack, 'DatabaseStack', { vpc, version: postgresVersion });
       const template = Template.fromStack(dbStack);
 
-      const subnetGroups = findResourcesByType(template, 'AWS::RDS::DBSubnetGroup');
-      expect(subnetGroups.length).toBe(1);
-      expect(subnetGroups[0].Properties.SubnetIds).toBeDefined();
-      expect(Array.isArray(subnetGroups[0].Properties.SubnetIds)).toBe(true);
-      expect(subnetGroups[0].Properties.SubnetIds.length).toBeGreaterThan(0);
+      // The cluster's own subnet group (the one its DBSubnetGroupName refers to)
+      const cluster = resourceOf(template, dbStack, dbStack.database);
+      const subnetGroup = getResourceProperties(template, cluster.Properties.DBSubnetGroupName.Ref);
+      expect(subnetGroup.SubnetIds).toHaveLength(vpc.isolatedSubnets.length);
     });
 
     test('creates DB subnet group', () => {
@@ -135,10 +132,8 @@ describe('DatabaseStack', () => {
       const dbStack = new DatabaseStack(parentStack, 'DatabaseStack', { vpc, version: postgresVersion });
       const template = Template.fromStack(dbStack);
 
-      const clusters = findResourcesByType(template, 'AWS::RDS::DBCluster');
-      expect(clusters.length).toBe(1);
-      expect(clusters[0].Properties.DBSubnetGroupName).toBeDefined();
-      expect(clusters[0].Properties.DBSubnetGroupName.Ref).toMatch(/database/i);
+      const cluster = resourceOf(template, dbStack, dbStack.database);
+      expect(template.toJSON().Resources[cluster.Properties.DBSubnetGroupName.Ref].Type).toBe('AWS::RDS::DBSubnetGroup');
     });
   });
 
@@ -154,10 +149,8 @@ describe('DatabaseStack', () => {
       const dbStack = new DatabaseStack(parentStack, 'DatabaseStack', { vpc, version: postgresVersion });
       const template = Template.fromStack(dbStack);
 
-      const securityGroups = findResourcesByType(template, 'AWS::EC2::SecurityGroup');
-      expect(securityGroups.length).toBe(1);
-
-      const ingressRules = securityGroups[0].Properties.SecurityGroupIngress;
+      const [securityGroup] = dbStack.database.connections.securityGroups;
+      const ingressRules = resourceOf(template, dbStack, securityGroup).Properties.SecurityGroupIngress;
       expect(ingressRules).toBeDefined();
       expect(Array.isArray(ingressRules)).toBe(true);
 
@@ -172,25 +165,18 @@ describe('DatabaseStack', () => {
       const dbStack = new DatabaseStack(parentStack, 'DatabaseStack', { vpc, version: postgresVersion });
       const template = Template.fromStack(dbStack);
 
-      template.hasResourceProperties('AWS::RDS::DBCluster', {
-        VpcSecurityGroupIds: Match.arrayWith([
-          Match.objectLike({
-            'Fn::GetAtt': Match.arrayWith([
-              Match.stringLikeRegexp('database.*SecurityGroup'),
-              'GroupId',
-            ]),
-          }),
-        ]),
-      });
+      const [securityGroup] = dbStack.database.connections.securityGroups;
+      expect(resourceOf(template, dbStack, dbStack.database).Properties.VpcSecurityGroupIds).toEqual([
+        { 'Fn::GetAtt': [logicalIdOf(dbStack, securityGroup), 'GroupId'] },
+      ]);
     });
 
     test('security group references VPC', () => {
       const dbStack = new DatabaseStack(parentStack, 'DatabaseStack', { vpc, version: postgresVersion });
       const template = Template.fromStack(dbStack);
 
-      const securityGroups = findResourcesByType(template, 'AWS::EC2::SecurityGroup');
-      expect(securityGroups.length).toBeGreaterThan(0);
-      expect(securityGroups[0].Properties.VpcId).toBeDefined();
+      const [securityGroup] = dbStack.database.connections.securityGroups;
+      expect(resourceOf(template, dbStack, securityGroup).Properties.VpcId).toBeDefined();
     });
   });
 

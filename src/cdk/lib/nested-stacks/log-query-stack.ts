@@ -35,13 +35,21 @@ export interface LogQueryStackProps extends cdk.NestedStackProps {
  * Nested stack that creates CloudWatch Insights queries for service operations
  */
 export class LogQueryStack extends cdk.NestedStack {
+  /** The server-side log's queries, by operation name */
+  public readonly serverQueries: Readonly<Record<string, OperationLogQueries>>;
+
+  /** The canary log's queries, by operation name (none without a canary log group) */
+  public readonly canaryQueries: Readonly<Record<string, OperationLogQueries>>;
+
   constructor(scope: cdk.Stack, id: string, props: LogQueryStackProps) {
     super(scope, id, props);
+    const serverQueries: Record<string, OperationLogQueries> = {};
+    const canaryQueries: Record<string, OperationLogQueries> = {};
 
     // Create log queries for each operation in the service
     for (const operation of props.service.operations) {
       // Create server-side log queries
-      new OperationLogQueries(this, `${operation.operationName}ServerLogQueries`, {
+      serverQueries[operation.operationName] = new OperationLogQueries(this, `${operation.operationName}ServerLogQueries`, {
         logGroups: [props.serverSideLogGroup],
         operation: operation,
         nameSuffix: '-server',
@@ -50,7 +58,7 @@ export class LogQueryStack extends cdk.NestedStack {
 
       // Create canary log queries if canary log group is provided
       if (props.canaryLogGroup) {
-        new OperationLogQueries(this, `${operation.operationName}CanaryLogQueries`, {
+        canaryQueries[operation.operationName] = new OperationLogQueries(this, `${operation.operationName}CanaryLogQueries`, {
           logGroups: [props.canaryLogGroup],
           operation: operation,
           nameSuffix: '-canary',
@@ -58,5 +66,7 @@ export class LogQueryStack extends cdk.NestedStack {
         });
       }
     }
+    this.serverQueries = serverQueries;
+    this.canaryQueries = canaryQueries;
   }
 }

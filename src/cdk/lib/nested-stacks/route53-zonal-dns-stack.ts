@@ -53,6 +53,9 @@ export class Route53ZonalDnsStack extends cdk.NestedStack {
    */
   public readonly frontEndRegionalDnsName: string;
 
+  /** The load balancer's zonal and weighted regional records */
+  public readonly records: LoadBalancerZonalDnsRecords;
+
   constructor(scope: cdk.Stack, id: string, props: Route53ZonalDnsStackProps) {
     super(scope, id, props);
 
@@ -67,7 +70,7 @@ export class Route53ZonalDnsStack extends cdk.NestedStack {
     });
 
     // Create zonal DNS records for the load balancer
-    const dns = new LoadBalancerZonalDnsRecords(this, 'zonalDns', {
+    const dns = this.records = new LoadBalancerZonalDnsRecords(this, 'zonalDns', {
       hostedZone: this.hostedZone,
       loadBalancer: props.loadBalancer,
       topLevelDomainPrefix: 'www',
