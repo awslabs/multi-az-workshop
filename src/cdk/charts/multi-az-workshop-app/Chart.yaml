@@ -1,0 +1,7 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: v2
+name: multi-az-workshop-app
+description: The Wild Rydes front end on EKS (Home and Signin), its Service, Istio VirtualService and target group binding
+type: application
+version: 1.0.0

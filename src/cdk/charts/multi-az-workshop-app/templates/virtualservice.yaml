@@ -1,0 +1,19 @@
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: {{ .Release.Namespace }}-virtual-service
+  namespace: {{ .Release.Namespace }}
+spec:
+  # The app's own Service only: a wildcard (`*.local`) took every in-cluster HTTP call from the
+  # pods, the OTLP exports to the CloudWatch agent's Service among them.
+  hosts:
+    - {{ .Values.service }}.{{ .Release.Namespace }}.svc.cluster.local
+  http:
+    - match:
+        - uri:
+            prefix: /
+      route:
+        - destination:
+            host: {{ .Values.service }}
+            port:
+              number: {{ .Values.port }}

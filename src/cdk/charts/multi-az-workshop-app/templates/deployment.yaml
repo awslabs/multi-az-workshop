@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.app }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.app }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.app }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 2
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.app }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      topologySpreadConstraints:
+        - labelSelector:
+            matchLabels:
+              app: {{ .Values.app }}
+          maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+        - labelSelector:
+            matchLabels:
+              app: {{ .Values.app }}
+          maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+      terminationGracePeriodSeconds: {{ .Values.shutdownSeconds }}
+      serviceAccountName: {{ .Values.serviceAccount }}
+      containers:
+        - name: {{ .Values.app }}
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: Always
+          ports:
+            - containerPort: {{ .Values.port }}
+          # Ready only once the app answers: helm --wait (the chart's install) then waits for a
+          # working app, not only a started container, and the load balancer's health check path.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.port }}
+            periodSeconds: 5
+            failureThreshold: 3
+          env:
+            - name: DB_SECRET
+              value: {{ .Values.dbSecret | quote }}
+            # EMF records and spans go to the Amazon CloudWatch Observability add-on's agent
+            # Service, which routes each connection to the agent on this pod's node.
+            - name: AWS_EMF_AGENT_ENDPOINT
+              value: tcp://{{ .Values.cloudWatchAgentService }}:25888
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://{{ .Values.cloudWatchAgentService }}:4318
+            # A log stream per pod, as each EC2 instance has its own
+            - name: AWS_EMF_LOG_STREAM_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name

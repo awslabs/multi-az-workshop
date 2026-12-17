@@ -208,9 +208,9 @@ describe('EKSStack', () => {
   });
 
   describe('application deployment', () => {
-    test("the app's Deployment waits for the CloudWatch agents (the add-on) its EMF and spans go to", () => {
-      const deployment = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.app.deployment);
-      expect(deployment.DependsOn).toContain(logicalIdOf(sharedEksStack, sharedEksStack.cluster.observability));
+    test("the app's chart waits for the CloudWatch agents (the add-on) its EMF and spans go to", () => {
+      const chart = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.app.chart);
+      expect(chart.DependsOn).toContain(logicalIdOf(sharedEksStack, sharedEksStack.cluster.observability));
     });
 
     test('deploys EKS application', () => {

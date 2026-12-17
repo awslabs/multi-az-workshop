@@ -8,7 +8,9 @@ import * as eks from 'aws-cdk-lib/aws-eks-v2';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as rds from 'aws-cdk-lib/aws-rds';
+import * as s3_assets from 'aws-cdk-lib/aws-s3-assets';
 import { Construct } from 'constructs';
+import * as path from 'path';
 import { ecrImportFiles } from '../asset-files';
 import { builtAsset } from '../built-asset';
 
@@ -64,11 +66,13 @@ export class EKSApplication extends Construct {
   /** The pods' IAM role (EKS Pod Identity): the app's and the CloudWatch agent's AWS access */
   public readonly podRole: iam.Role;
 
-  /** The app's Deployment */
-  public readonly deployment: eks.KubernetesManifest;
-
-  /** The Istio VirtualService that routes the app's own Service */
-  public readonly virtualService: eks.KubernetesManifest;
+  /**
+   * The app's Helm release (src/cdk/charts/multi-az-workshop-app): its Deployment, Service, Istio
+   * VirtualService and target group binding. Installed with `helm --wait`, so the stack fails
+   * when the pods don't become Ready, instead of reporting success for objects the API server
+   * merely accepted (as a KubernetesManifest does)
+   */
+  public readonly chart: eks.HelmChart;
 
   constructor(scope: Construct, id: string, props: EKSApplicationProps) {
     super(scope, id);
@@ -170,208 +174,6 @@ export class EKSApplication extends Construct {
 
     podIdentity.node.addDependency(appServiceAccount);
 
-    // Create service
-    const appService = new eks.KubernetesManifest(this, 'AppService', {
-      cluster: props.cluster,
-      manifest: [
-        {
-          apiVersion: 'v1',
-          kind: 'Service',
-          metadata: {
-            labels: {
-              app: app,
-            },
-            name: svc,
-            namespace: props.namespace,
-            annotations: {
-              'service.kubernetes.io/topology-mode': 'auto',
-            },
-          },
-          spec: {
-            type: 'ClusterIP',
-            ports: [
-              {
-                port: 5000,
-                targetPort: 5000,
-                protocol: 'TCP',
-                name: 'http',
-              },
-            ],
-            selector: {
-              app: app,
-            },
-          },
-        },
-      ],
-    });
-
-    appService.node.addDependency(appNamespace);
-    (appService.node.findChild('Resource').node.defaultChild as cdk.CfnResource).addPropertyOverride(
-      'ServiceTimeout',
-      '300',
-    );
-
-    // Create Istio virtual service
-    const istioVirtualService = this.virtualService = new eks.KubernetesManifest(this, 'IstioVirtualService', {
-      cluster: props.cluster,
-      manifest: [
-        {
-          apiVersion: 'networking.istio.io/v1alpha3',
-          kind: 'VirtualService',
-          metadata: {
-            name: `${props.namespace}-virtual-service`,
-            namespace: props.namespace,
-          },
-          spec: {
-            // The app's own Service only. A wildcard (`*.local`, as before) took every in-cluster
-            // HTTP call from the pods, and sent their OTLP exports to the CloudWatch agent's
-            // Service (cloudwatch-agent.amazon-cloudwatch.svc.cluster.local) to the app instead.
-            hosts: [`${svc}.${props.namespace}.svc.cluster.local`],
-            http: [
-              {
-                match: [
-                  {
-                    uri: {
-                      prefix: '/',
-                    },
-                  },
-                ],
-                route: [
-                  {
-                    destination: {
-                      host: svc,
-                      port: {
-                        number: 5000,
-                      },
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      ],
-    });
-
-    istioVirtualService.node.addDependency(appService);
-    (istioVirtualService.node.findChild('Resource').node.defaultChild as cdk.CfnResource).addPropertyOverride(
-      'ServiceTimeout',
-      '300',
-    );
-
-    // Create deployment
-    const appDeployment = this.deployment = new eks.KubernetesManifest(this, 'AppDeployment', {
-      cluster: props.cluster,
-      manifest: [
-        {
-          apiVersion: 'apps/v1',
-          kind: 'Deployment',
-          metadata: {
-            name: app,
-            namespace: props.namespace,
-            labels: {
-              app: app,
-            },
-          },
-          spec: {
-            replicas: 6,
-            selector: {
-              matchLabels: {
-                app: app,
-              },
-            },
-            strategy: {
-              type: 'RollingUpdate',
-              rollingUpdate: {
-                maxUnavailable: 0,
-                maxSurge: 2,
-              },
-            },
-            template: {
-              metadata: {
-                labels: {
-                  app: app,
-                },
-                annotations: {
-                  'version': cdk.Fn.select(2, cdk.Fn.split('/', cdk.Aws.STACK_ID)), // Using stack ID fragment as nonce
-                  'multi-az-workshop/istio-proxy': props.istioProxyVersion,
-                },
-              },
-              spec: {
-                topologySpreadConstraints: [
-                  {
-                    labelSelector: {
-                      matchLabels: {
-                        app: app,
-                      },
-                    },
-                    maxSkew: 1,
-                    topologyKey: 'topology.kubernetes.io/zone',
-                    whenUnsatisfiable: 'ScheduleAnyway',
-                  },
-                  {
-                    labelSelector: {
-                      matchLabels: {
-                        app: app,
-                      },
-                    },
-                    maxSkew: 1,
-                    topologyKey: 'kubernetes.io/hostname',
-                    whenUnsatisfiable: 'ScheduleAnyway',
-                  },
-                ],
-                terminationGracePeriodSeconds: shutdownDelay.toSeconds(),
-                serviceAccountName: sa,
-                containers: [
-                  {
-                    image: appContainer.uri,
-                    imagePullPolicy: 'Always',
-                    name: app,
-                    ports: [
-                      {
-                        containerPort: 5000,
-                      },
-                    ],
-                    env: [
-                      {
-                        name: 'DB_SECRET',
-                        value: (props.databaseCluster as rds.DatabaseCluster).secret!.secretName,
-                      },
-                      // EMF records and spans go to the Amazon CloudWatch Observability add-on's
-                      // agent Service, which routes each connection to the agent on this pod's
-                      // node (internalTrafficPolicy: Local).
-                      {
-                        name: 'AWS_EMF_AGENT_ENDPOINT',
-                        value: `tcp://${CLOUDWATCH_AGENT_SERVICE}:25888`,
-                      },
-                      {
-                        name: 'OTEL_EXPORTER_OTLP_ENDPOINT',
-                        value: `http://${CLOUDWATCH_AGENT_SERVICE}:4318`,
-                      },
-                      {
-                        // A log stream per pod, as each EC2 instance has its own
-                        name: 'AWS_EMF_LOG_STREAM_NAME',
-                        valueFrom: { fieldRef: { fieldPath: 'metadata.name' } },
-                      },
-                    ],
-                  },
-                ],
-              },
-            },
-          },
-        },
-      ],
-    });
-
-    appDeployment.node.addDependency(appService);
-    appDeployment.node.addDependency(istioVirtualService);
-    appDeployment.node.addDependency(podIdentity);
-    appDeployment.node.addDependency(appContainer.ready);
-    (appDeployment.node.findChild('Resource').node.defaultChild as cdk.CfnResource).addPropertyOverride(
-      'ServiceTimeout',
-      '300',
-    );
-
     // Create target group
     const tgp = new elbv2.ApplicationTargetGroup(this, 'AppTargetGroup', {
       healthCheck: {
@@ -396,33 +198,37 @@ export class EKSApplication extends Construct {
     tgp.setAttribute('load_balancing.cross_zone.enabled', 'true');
     this.appTargetGroup = tgp;
 
-    // Create target group binding
-    const targetGroupBinding = new eks.KubernetesManifest(this, 'TargetGroupBinding', {
+    // The app's Kubernetes objects, as a Helm release installed with --wait: the stack (and so the
+    // deploy, and the release after it) fails when the pods don't become Ready within the timeout.
+    // In this construct's scope (not cluster.addHelmChart's, the cluster's), so what the app
+    // depends on (the CloudWatch agents, Istio, the load balancer controller) the chart does too.
+    const chart = this.chart = new eks.HelmChart(this, 'AppChart', {
       cluster: props.cluster,
-      manifest: [
-        {
-          apiVersion: 'elbv2.k8s.aws/v1beta1',
-          kind: 'TargetGroupBinding',
-          metadata: {
-            name: `${props.namespace}-target-group-binding`,
-            namespace: props.namespace,
-          },
-          spec: {
-            serviceRef: {
-              name: svc,
-              port: 5000,
-            },
-            targetGroupARN: tgp.targetGroupArn,
-            targetType: 'ip',
-          },
+      chartAsset: new s3_assets.Asset(this, 'AppChartAsset', {
+        path: path.join(__dirname, '..', '..', 'charts', 'multi-az-workshop-app'),
+      }),
+      release: app,
+      namespace: props.namespace,
+      createNamespace: false,
+      wait: true,
+      timeout: cdk.Duration.minutes(10),
+      values: {
+        app,
+        service: svc,
+        serviceAccount: sa,
+        image: appContainer.uri,
+        replicas: 6,
+        port: 5000,
+        shutdownSeconds: shutdownDelay.toSeconds(),
+        dbSecret: (props.databaseCluster as rds.DatabaseCluster).secret!.secretName,
+        cloudWatchAgentService: CLOUDWATCH_AGENT_SERVICE,
+        targetGroupArn: tgp.targetGroupArn,
+        podAnnotations: {
+          'version': cdk.Fn.select(2, cdk.Fn.split('/', cdk.Aws.STACK_ID)), // Using stack ID fragment as nonce
+          'multi-az-workshop/istio-proxy': props.istioProxyVersion,
         },
-      ],
+      },
     });
-
-    targetGroupBinding.node.addDependency(appService);
-    (targetGroupBinding.node.findChild('Resource').node.defaultChild as cdk.CfnResource).addPropertyOverride(
-      'ServiceTimeout',
-      '300',
-    );
+    chart.node.addDependency(appNamespace, appServiceAccount, podIdentity, appContainer.ready);
   }
 }
