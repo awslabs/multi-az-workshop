@@ -140,7 +140,7 @@ fn report(platform: capture::Platform, name: &str, diffs: &[String], failures: &
 /// fails `/ride` with a 500 that says why, in the response and the record. The differences name
 /// what failed, never the error text (it is the database connection's: the scenario's captured
 /// file under target/ holds it for debugging).
-fn untrusted_certificate(got: &Value) -> Vec<String> {
+fn database_tls_refused(got: &Value) -> Vec<String> {
     let mut diffs = Vec::new();
     let exchange = &got["exchanges"][0];
     if exchange["response"]["status"] != 500 {
@@ -200,7 +200,7 @@ pub fn run(golden_dir: &Path) -> anyhow::Result<()> {
             continue;
         }
         if name == "database-certificate-untrusted" {
-            let diffs = untrusted_certificate(&got);
+            let diffs = database_tls_refused(&got);
             if !diffs.is_empty() {
                 let file = std::path::PathBuf::from("target/contract-verify").join(format!("{}-{name}.json", platform.name()));
                 std::fs::create_dir_all(file.parent().unwrap())?;
