@@ -23,6 +23,7 @@ describe('EKSCluster', () => {
   let sharedAdminRole: iam.Role;
   let sharedLoadBalancerSecurityGroup: ec2.SecurityGroup;
   let sharedTemplate: ReturnType<typeof synthesizeStack>;
+  let sharedCluster: EKSCluster;
 
   beforeAll(() => {
     sharedApp = createTestApp();
@@ -34,7 +35,7 @@ describe('EKSCluster', () => {
       assumedBy: new iam.ServicePrincipal('eks.amazonaws.com'),
     });
 
-    new EKSCluster(sharedStack, 'EKSCluster', {
+    sharedCluster = new EKSCluster(sharedStack, 'EKSCluster', {
       vpc: sharedVpc,
       cpuArch: InstanceArchitecture.X86_64,
       adminRole: sharedAdminRole,
@@ -237,6 +238,48 @@ describe('EKSCluster', () => {
       assertResourceProperties(sharedTemplate, 'AWS::EKS::Addon', {
         AddonName: 'eks-pod-identity-agent',
       });
+    });
+  });
+
+  describe('Amazon CloudWatch Observability add-on', () => {
+    const addon = () => sharedTemplate.toJSON().Resources[sharedStack.getLogicalId(sharedCluster.observability.node.defaultChild as cdk.CfnElement)];
+
+    test('installs the add-on at its build/versions.json version', () => {
+      expect(addon().Type).toBe('AWS::EKS::Addon');
+      expect(addon().Properties.AddonName).toBe('amazon-cloudwatch-observability');
+      expect(addon().Properties.AddonVersion).toMatch(/^v8\./);
+    });
+
+    test('turns off every feature but EMF and the OTLP endpoint', () => {
+      expect(JSON.parse(addon().Properties.ConfigurationValues)).toEqual({
+        containerInsights: { enabled: false },
+        containerLogs: { enabled: false },
+        applicationSignals: { enabled: false },
+        otelPrometheusMonitor: { enabled: false },
+        dcgmExporter: { enabled: false },
+        neuronMonitor: { enabled: false },
+        otlp: { spanMetrics: { enabled: false } },
+        agent: { config: { logs: { metrics_collected: { emf: {} } } } },
+      });
+    });
+
+    test("its agents run as a Pod Identity role with CloudWatchAgentServerPolicy (the add-on's recommended policy)", () => {
+      const roleId = sharedStack.getLogicalId(sharedCluster.observabilityRole.node.defaultChild as cdk.CfnElement);
+      expect(addon().Properties.PodIdentityAssociations).toEqual([
+        { ServiceAccount: 'cloudwatch-agent', RoleArn: { 'Fn::GetAtt': [roleId, 'Arn'] } },
+      ]);
+      const role = sharedTemplate.toJSON().Resources[roleId].Properties;
+      expect(JSON.stringify(role.AssumeRolePolicyDocument)).toContain('pods.eks.amazonaws.com');
+      expect(JSON.stringify(role.AssumeRolePolicyDocument)).toContain('sts:TagSession');
+      expect(JSON.stringify(role.ManagedPolicyArns)).toContain(':iam::aws:policy/CloudWatchAgentServerPolicy');
+    });
+
+    test('waits for the nodes and the EKS Pod Identity agent', () => {
+      const dependsOn: string[] = addon().DependsOn;
+      const podIdentityAgent = Object.entries(sharedTemplate.toJSON().Resources as Record<string, any>)
+        .find(([, r]) => r.Properties?.AddonName === 'eks-pod-identity-agent')![0];
+      expect(dependsOn).toContain(podIdentityAgent);
+      expect(dependsOn.some((id) => /ManagedNodeGroup/.test(id))).toBe(true);
     });
   });
 

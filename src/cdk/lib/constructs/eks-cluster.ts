@@ -107,6 +107,16 @@ export class EKSCluster extends Construct {
    */
   public readonly podIdentityAgent: eks.Addon;
 
+  /**
+   * The Amazon CloudWatch Observability add-on: the CloudWatch agent on every node, which takes
+   * the pods' EMF records and their OTLP spans at the `cloudwatch-agent` Service in the
+   * `amazon-cloudwatch` namespace (routed to the agent on the sender's node)
+   */
+  public readonly observability: eks.Addon;
+
+  /** The IAM role the add-on's agents run as (EKS Pod Identity) */
+  public readonly observabilityRole: iam.Role;
+
   constructor(scope: Construct, id: string, props: EKSClusterProps) {
     super(scope, id);
     const versions = props.versions ?? CreVersions.of(this);
@@ -370,6 +380,44 @@ export class EKSCluster extends Construct {
     // CoreDNS's pods need nodes to schedule on.
     const coreDns = addon('CoreDnsAddOn', 'COREDNS', [kubeProxy, nodegroup]);
     const podIdentityAgent = this.podIdentityAgent = addon('PodIdentityAgentAddOn', 'POD_IDENTITY_AGENT', []);
+
+    // The CloudWatch agent, as AWS runs it on EKS: the add-on owns its Kubernetes settings and
+    // access (the node name, the cluster name, the RBAC its OpenTelemetry pipeline's Kubernetes
+    // enrichment needs), which a hand-run sidecar had to get right itself. Its agents use EKS Pod
+    // Identity with the policy the add-on recommends (describe-addon-configuration:
+    // CloudWatchAgentServerPolicy for the cloudwatch-agent service account).
+    const observabilityRole = this.observabilityRole = new iam.Role(this, 'CloudWatchObservabilityRole', {
+      description: 'The CloudWatch agents of the Amazon CloudWatch Observability add-on',
+      assumedBy: new iam.ServicePrincipal('pods.eks.amazonaws.com').withSessionTags(),
+      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName('CloudWatchAgentServerPolicy')],
+    });
+    const observability = this.observability = new eks.Addon(this, 'CloudWatchObservabilityAddOn', {
+      cluster,
+      ...versions.addon('CLOUDWATCH_OBSERVABILITY'),
+      // Only what the workshop uses: EMF (the agent config below) and the OTLP endpoint (on by
+      // default from 8.0.0). Everything else the add-on turns on by default is off: Container
+      // Insights (Classic), Fluent Bit container logs, Application Signals (it would inject
+      // auto-instrumentation into the pods), the ServiceMonitor/PodMonitor scraping, the GPU and
+      // Neuron exporters, and span metrics (metrics computed from the spans: the app's metrics
+      // are its EMF). See "Features that are on by default" in the add-on's install guide.
+      configurationValues: {
+        containerInsights: { enabled: false },
+        containerLogs: { enabled: false },
+        applicationSignals: { enabled: false },
+        otelPrometheusMonitor: { enabled: false },
+        dcgmExporter: { enabled: false },
+        neuronMonitor: { enabled: false },
+        otlp: { spanMetrics: { enabled: false } },
+        // Replaces the add-on's own JSON config (it builds one from the features above, none of
+        // which take EMF): the EMF listener, TCP and UDP 25888, which the agent Service then serves.
+        agent: { config: { logs: { metrics_collected: { emf: {} } } } },
+      },
+    });
+    (observability.node.defaultChild as eks_legacy.CfnAddon).podIdentityAssociations = [
+      { serviceAccount: 'cloudwatch-agent', roleArn: observabilityRole.roleArn },
+    ];
+    // Its agents need nodes, and EKS Pod Identity for their credentials.
+    observability.node.addDependency(nodegroup, podIdentityAgent);
 
     // The rules that let the control plane and the kubectl Lambda reach the nodes too: nothing else
     // depends on them, so CloudFormation deleted them first in a teardown, and the API server could
