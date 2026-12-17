@@ -26,7 +26,7 @@ import { gzipSync } from 'zlib';
 import { CreVersions } from '@cre/constructs';
 import {
   APP_LOCAL_IMAGE, ASSETS_DIR, assetFiles, CLOUDWATCH_AGENT_LOCAL_IMAGE, ECR_IMPORT_DIR, ecrImportFiles, ISTIO_CHARTS, ISTIO_IMAGES,
-  LB_CONTROLLER_CHART, lbControllerImageTag,
+  IstioImage, LB_CONTROLLER_CHART, lbControllerImageTag,
 } from './lib/asset-files';
 import { rustImageArgs } from './rust-image';
 
@@ -94,19 +94,52 @@ function charts(repo: string, files: string[]): void {
   for (const file of files) download(`${repo}/${file}`, path.join(ECR_IMPORT_DIR, file), chartDigest(index, repo, file));
 }
 
-/** Pulls `ref` for linux/arm64, with backoff and jitter (Docker Hub's rate limit). */
-function pull(ref: string, attempts = 4): void {
+/** Runs a command (`docker ...`); throws when it fails. */
+export type Exec = (cmd: string, args: string[]) => void;
+
+/**
+ * Pulls an image for linux/arm64 from the first of `sources` that serves it, with backoff and
+ * jitter between rounds (registry rate limits), and tags it `name` when it came from another
+ * source, so `docker save` writes the same image under the same name whichever source served it.
+ * Each round tries every source in order. Throws after `attempts` rounds.
+ */
+export function pullFirst(
+  name: string, sources: readonly string[], exec: Exec, sleep: (seconds: number) => void, attempts = 4,
+): string {
   for (let attempt = 1; ; attempt++) {
-    try {
-      run('docker', ['pull', '--platform', PLATFORM, ref]);
-      return;
-    } catch {
-      if (attempt === attempts) throw new Error(`docker pull ${ref} failed ${attempts} times`);
-      const delay = 2 ** attempt * 10 + Math.floor(Math.random() * 2 ** attempt * 5);
-      log(`pull of ${ref} failed (rate limit or network): again in ${delay}s (${attempt}/${attempts})`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay * 1000);
+    for (const source of sources) {
+      try {
+        exec('docker', ['pull', '--platform', PLATFORM, source]);
+        if (source !== name) exec('docker', ['tag', source, name]);
+        return source;
+      } catch {
+        log(`pull of ${source} failed`);
+      }
     }
+    if (attempt === attempts) throw new Error(`docker pull ${name} failed ${attempts} times from ${sources.join(', ')}`);
+    const delay = 2 ** attempt * 10 + Math.floor(Math.random() * 2 ** attempt * 5);
+    log(`pull of ${name} failed (rate limit or network): again in ${delay}s (${attempt}/${attempts})`);
+    sleep(delay);
   }
+}
+
+/**
+ * Where an Istio image is pulled from, in order. Docker Hub refuses anonymous pulls from GitHub's
+ * runner addresses at times ("too many failed login attempts for username or IP address", Dec
+ * 2026), so Google's public cache of Docker Hub comes first: it serves Docker Hub's own images
+ * (the same digests). A tag it hasn't cached yet falls through to Docker Hub.
+ * (gcr.io/istio-release refuses anonymous pulls, and Istio isn't on ECR Public.)
+ */
+export function istioImageSources(image: IstioImage, version: string): { name: string; sources: string[] } {
+  const ref = `istio/${image}:${version}-distroless`;
+  return { name: `docker.io/${ref}`, sources: [`mirror.gcr.io/${ref}`, `docker.io/${ref}`] };
+}
+
+const sleepSeconds = (seconds: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+
+/** Pulls `ref` for linux/arm64 from its own registry, with backoff and jitter. */
+function pull(ref: string): void {
+  pullFirst(ref, [ref], run, sleepSeconds);
 }
 
 /** `docker save` of `ref`, gzipped with no timestamp (the same image, the same file, the same asset hash). */
@@ -164,9 +197,9 @@ function main(): void {
 
   // The distroless variant: no OS package set, so none of the base image's CVEs (the charts' global.variant selects it).
   for (const image of ISTIO_IMAGES) {
-    const ref = `docker.io/istio/${image}:${istio.version}-distroless`;
-    pull(ref);
-    save(ref, path.join(ECR_IMPORT_DIR, ecrImportFiles.istioImage(image)));
+    const { name, sources } = istioImageSources(image, istio.version);
+    pullFirst(name, sources, run, sleepSeconds);
+    save(name, path.join(ECR_IMPORT_DIR, ecrImportFiles.istioImage(image)));
   }
   const lbRef = `public.ecr.aws/eks/aws-load-balancer-controller:${lbControllerImageTag(lb.version)}`;
   pull(lbRef);
@@ -188,5 +221,5 @@ function main(): void {
   log('done');
 }
 
-// Run as the build's script; a test imports it for chartDigest.
+// Run as the build's script; a test imports it for chartDigest, pullFirst and istioImageSources.
 if (require.main === module) main();
