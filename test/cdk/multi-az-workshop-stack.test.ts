@@ -1,6 +1,7 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import * as fs from 'fs';
 import { CreApp as App } from '@cre/constructs';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import { MultiAZWorkshopStack } from '../../src/cdk/lib/multi-az-workshop-stack';
@@ -345,9 +346,9 @@ describe('MultiAZWorkshopStack', () => {
   describe('integration', () => {
     test('no template names a partition (arn:aws:): every ARN takes AWS::Partition, so it deploys in any partition', () => {
       const dir = sharedApp.synth().directory;
-      const templates = require('fs').readdirSync(dir).filter((f: string) => f.endsWith('.template.json'));
+      const templates = fs.readdirSync(dir).filter((f: string) => f.endsWith('.template.json'));
       expect(templates.length).toBeGreaterThan(5);
-      const offenders = templates.filter((f: string) => require('fs').readFileSync(`${dir}/${f}`, 'utf-8').includes('arn:aws:'));
+      const offenders = templates.filter((f: string) => fs.readFileSync(`${dir}/${f}`, 'utf-8').includes('arn:aws:'));
       expect(offenders).toEqual([]);
     });
 
