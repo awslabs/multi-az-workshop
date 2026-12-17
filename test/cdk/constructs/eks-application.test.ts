@@ -108,11 +108,12 @@ describe('EKSApplication', () => {
         Manifest: Match.stringLikeRegexp('.*test-app.*'),
       });
     });
-    test('tags both images with their content hash, never latest (a tag already in ECR is never pushed again)', () => {
+    test('loads only the app image, tagged with its content hash (the agents are the add-on\'s)', () => {
       const { artifacts } = ecrImportArtifacts(sharedTemplate);
-      expect(artifacts).toHaveLength(2);
-      for (const a of artifacts) expect(a.tag).toMatch(/^[0-9a-f]{64}$/);
+      expect(artifacts).toHaveLength(1);
+      expect(artifacts[0].tag).toMatch(/^[0-9a-f]{64}$/);
     });
+
   });
 
   describe('namespace creation', () => {
@@ -173,39 +174,13 @@ describe('EKSApplication', () => {
       });
     });
 
-    test("lets the pods read their instance's tags (the CloudWatch agent's ec2:DescribeTags)", () => {
-      sharedTemplate.hasResourceProperties('AWS::IAM::ManagedPolicy', {
-        Roles: [{ Ref: stack.getLogicalId(application.podRole.node.defaultChild as cdk.CfnElement) }],
-        PolicyDocument: Match.objectLike({
-          Statement: Match.arrayWith([
-            Match.objectLike({ Action: 'ec2:DescribeTags', Effect: 'Allow', Resource: '*' }),
-          ]),
-        }),
-      });
-    });
-
-    test('creates managed policy for CloudWatch access', () => {
-      assertResourceProperties(sharedTemplate, 'AWS::IAM::ManagedPolicy', {
-        PolicyDocument: Match.objectLike({
-          Statement: Match.arrayWith([
-            Match.objectLike({
-              Action: Match.arrayWith(['cloudwatch:PutMetricData', 'logs:CreateLogStream']),
-            }),
-          ]),
-        }),
-      });
-    });
-
-    test('creates managed policy for X-Ray access (the OTLP traces endpoint: PutTraceSegments only)', () => {
-      assertResourceProperties(sharedTemplate, 'AWS::IAM::ManagedPolicy', {
-        PolicyDocument: Match.objectLike({
-          Statement: Match.arrayWith([
-            Match.objectLike({
-              Action: 'xray:PutTraceSegments',
-            }),
-          ]),
-        }),
-      });
+    test('the pod role has no CloudWatch, X-Ray or EC2 grants: the app writes EMF and spans to the add-on\'s agents', () => {
+      const podRoleRef = { Ref: stack.getLogicalId(application.podRole.node.defaultChild as cdk.CfnElement) };
+      const actions = Object.values(sharedTemplate.toJSON().Resources as Record<string, any>)
+        .filter((r) => r.Type === 'AWS::IAM::ManagedPolicy' && JSON.stringify(r.Properties.Roles) === JSON.stringify([podRoleRef]))
+        .flatMap((r) => r.Properties.PolicyDocument.Statement.flatMap((st: any) => [].concat(st.Action)));
+      expect(actions).toContain('secretsmanager:GetSecretValue');
+      expect(actions.filter((a: string) => /^(cloudwatch|logs|xray|ec2):/.test(a))).toEqual([]);
     });
 
     test('grants access to database secret', () => {
@@ -282,42 +257,21 @@ describe('EKSApplication', () => {
       assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
     });
 
-    test('includes CloudWatch agent sidecar', () => {
-      assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
+    test("runs only the app (no agent sidecar), sending EMF and spans to the add-on's agent Service", () => {
+      // The manifest is a Fn::Join of JSON text and tokens: each token becomes TOKEN.
+      const raw = resourceOf(application.deployment).Properties.Manifest;
+      const text = typeof raw === 'string' ? raw
+        : raw['Fn::Join'][1].map((part: any) => (typeof part === 'string' ? part : 'TOKEN')).join('');
+      const [deployment] = JSON.parse(text);
+      const containers = deployment.spec.template.spec.containers;
+      expect(containers.map((c: any) => c.name)).toEqual(['test-app-app']);
+      expect(deployment.spec.template.spec.volumes).toBeUndefined();
+      const env = Object.fromEntries(containers[0].env.map((e: any) => [e.name, e.value ?? e.valueFrom]));
+      expect(env.AWS_EMF_AGENT_ENDPOINT).toBe('tcp://cloudwatch-agent.amazon-cloudwatch:25888');
+      expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBe('http://cloudwatch-agent.amazon-cloudwatch:4318');
+      expect(env.AWS_EMF_LOG_STREAM_NAME).toEqual({ fieldRef: { fieldPath: 'metadata.name' } });
     });
 
-    test("gives the agent sidecar its node's name, as K8S_NODE_NAME (k8sattributes) and HOST_NAME (eks detector)", () => {
-      const manifest = JSON.stringify(resourceOf(application.deployment).Properties.Manifest);
-      for (const name of ['K8S_NODE_NAME', 'HOST_NAME']) {
-        expect(manifest).toContain(`{\\"name\\":\\"${name}\\",\\"valueFrom\\":{\\"fieldRef\\":{\\"fieldPath\\":\\"spec.nodeName\\"}}}`);
-      }
-    });
-
-    test("binds the app's service account to read-only pods, namespaces and ReplicaSets (k8sattributes)", () => {
-      const raw = resourceOf(application.agentClusterRole).Properties.Manifest;
-      const [role, binding] = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw));
-      expect(role.kind).toBe('ClusterRole');
-      expect(role.rules).toEqual([
-        { apiGroups: [''], resources: ['pods', 'namespaces'], verbs: ['get', 'watch', 'list'] },
-        { apiGroups: ['apps'], resources: ['replicasets'], verbs: ['get', 'watch', 'list'] },
-      ]);
-      expect(binding.kind).toBe('ClusterRoleBinding');
-      expect(binding.roleRef).toEqual({ kind: 'ClusterRole', name: role.metadata.name, apiGroup: 'rbac.authorization.k8s.io' });
-      expect(binding.subjects).toEqual([{ kind: 'ServiceAccount', name: 'test-app-sa', namespace: 'test-app' }]);
-      // The pods start only once their service account can read
-      expect(resourceOf(application.deployment).DependsOn)
-        .toContain(stack.getLogicalId(application.agentClusterRole.node.findChild('Resource').node.defaultChild as cdk.CfnElement));
-    });
-
-    test("gives the agent sidecar the cluster's name, so its OpenTelemetry pipeline needs no EC2 tag lookup", () => {
-      const manifest = JSON.stringify(resourceOf(application.deployment).Properties.Manifest);
-      // The env entry, then the cluster's name: the cluster's Ref (a token in the manifest's join).
-      const clusterRef = JSON.stringify({ Ref: stack.getLogicalId(cluster.node.defaultChild as cdk.CfnElement) });
-      const entry = manifest.indexOf('K8S_CLUSTER_NAME');
-      expect(entry).toBeGreaterThan(-1);
-      expect(manifest.indexOf(clusterRef, entry)).toBeGreaterThan(entry);
-      expect(manifest.indexOf(clusterRef, entry) - entry).toBeLessThan(80);
-    });
   });
 
   describe('Istio virtual service', () => {
@@ -331,26 +285,6 @@ describe('EKSApplication', () => {
       assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
         Manifest: Match.stringLikeRegexp('.*networking\\.istio\\.io.*'),
       });
-    });
-  });
-
-  describe('CloudWatch agent configuration', () => {
-    test('creates CloudWatch agent config map', () => {
-      assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-    });
-
-    test('configures EMF and an OpenTelemetry OTLP receiver in agent config, no X-Ray daemon', () => {
-      const templateJson = sharedTemplate.toJSON();
-      const resources = Object.values(templateJson.Resources || {});
-      const manifests = resources
-        .filter((resource: any) => resource.Type === 'Custom::AWSCDK-EKS-KubernetesResource')
-        .map((resource: any) => JSON.stringify(resource.Properties?.Manifest || ''));
-      const agentConfig = manifests.find((m) => m.includes('cwagentconfig.json'));
-      expect(agentConfig).toBeDefined();
-      expect(agentConfig).toContain('emf');
-      expect(agentConfig).toContain('opentelemetry');
-      expect(agentConfig).toContain('0.0.0.0:4318');
-      expect(agentConfig).not.toContain('xray');
     });
   });
 
@@ -432,7 +366,7 @@ describe('EKSApplication', () => {
   describe('container repositories', () => {
     test('creates ECR repositories', () => {
       assertResourceExists(sharedTemplate, 'AWS::ECR::Repository');
-      assertResourceCount(sharedTemplate, 'AWS::ECR::Repository', 2);
+      assertResourceCount(sharedTemplate, 'AWS::ECR::Repository', 1);
     });
   });
 

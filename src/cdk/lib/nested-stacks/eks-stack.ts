@@ -134,6 +134,8 @@ export class EKSStack extends NestedStackWithSource {
     });
     app.node.addDependency(istio);
     app.node.addDependency(lbController.waitableNode);
+    // The pods' EMF records and spans go to the add-on's agents: they exist before the pods start.
+    app.node.addDependency(cluster.observability);
 
     this.eksAppTargetGroup = app.appTargetGroup;
   }

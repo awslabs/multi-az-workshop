@@ -29,6 +29,13 @@
     "version": "v1.5.0-eksbuild.3",
     "update": "minor"
   },
+  "CLOUDWATCH_OBSERVABILITY": {
+    "kind": "eks-addon",
+    "addon": "amazon-cloudwatch-observability",
+    "version": "v8.0.1-eksbuild.1",
+    "update": "minor",
+    "note": "the CloudWatch agent on every node (EMF and the OTLP endpoint for the EKS pods); its features beyond those are turned off in eks-cluster.ts"
+  },
   "EKS_NODE_AMI": {
     "kind": "eks-node-ami",
     "ami": "amazon-linux-2023/arm64/standard",

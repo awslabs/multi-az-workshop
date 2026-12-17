@@ -29,6 +29,12 @@
     "version": "v1.4.1-eksbuild.3",
     "update": "minor"
   },
+  "CLOUDWATCH_OBSERVABILITY": {
+    "kind": "eks-addon",
+    "addon": "amazon-cloudwatch-observability",
+    "version": "v8.0.1-eksbuild.1",
+    "update": "minor"
+  },
   "EKS_NODE_AMI": {
     "kind": "eks-node-ami",
     "ami": "amazon-linux-2023/arm64/standard",
