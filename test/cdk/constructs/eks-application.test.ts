@@ -274,6 +274,12 @@ describe('EKSApplication', () => {
       });
     });
 
+    test("routes only the app's own Service, never other in-cluster names (the CloudWatch agent's OTLP Service)", () => {
+      const raw = resourceOf(sharedTemplate, stack, application.virtualService).Properties.Manifest;
+      const [virtualService] = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw));
+      expect(virtualService.spec.hosts).toEqual(['test-app-service.test-app.svc.cluster.local']);
+    });
+
     test('configures virtual service routing', () => {
       assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
         Manifest: Match.stringLikeRegexp('.*networking\\.istio\\.io.*'),
