@@ -9,7 +9,8 @@ import { VpcIpV6 } from '../../../src/cdk/lib/constructs/vpc-ipv6-construct';
 import {
   synthesizeStack,
   getResourceCount,
-  findResourcesByType,
+  logicalIdOf,
+  resourceOf,
 } from '../../helpers/stack-helpers';
 import { createTestApp, TEST_AVAILABILITY_ZONES } from '../../helpers/test-fixtures';
 
@@ -61,8 +62,7 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const cidrBlocks = findResourcesByType(template, 'AWS::EC2::VPCCidrBlock');
-      expect(cidrBlocks.length).toBe(0);
+      expect(getResourceCount(template, 'AWS::EC2::VPCCidrBlock')).toBe(0);
     });
 
     test('creates VPC with default CIDR when not specified', () => {
@@ -122,7 +122,7 @@ describe('VpcIpV6', () => {
     });
 
     test('assigns IPv6 CIDR blocks to subnets in dual-stack mode', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -135,7 +135,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.publicSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
 
       subnets.forEach((subnet) => {
         expect(subnet.Properties.Ipv6CidrBlock).toBeDefined();
@@ -143,7 +144,7 @@ describe('VpcIpV6', () => {
     });
 
     test('subnets retain IPv4 CIDR in dual-stack mode', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -156,7 +157,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.publicSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
 
       subnets.forEach((subnet) => {
         expect(subnet.Properties.CidrBlock).toBeDefined();
@@ -203,7 +205,7 @@ describe('VpcIpV6', () => {
     });
 
     test('subnets are IPv6 native in IPv6 only mode', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -216,7 +218,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.publicSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
 
       subnets.forEach((subnet) => {
         expect(subnet.Properties.Ipv6Native).toBe(true);
@@ -248,7 +251,7 @@ describe('VpcIpV6', () => {
     });
 
     test('public subnets with IPv6-only are IPv6 native without IPv4 CIDR', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -261,7 +264,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.publicSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
 
       // All public subnets should be IPv6 native
       subnets.forEach((subnet) => {
@@ -270,19 +274,16 @@ describe('VpcIpV6', () => {
         expect(subnet.Properties.Ipv6CidrBlock).toBeDefined();
       });
 
-      // Verify IPv6 routes through internet gateway
-      const routes = findResourcesByType(template, 'AWS::EC2::Route');
-      const ipv6Routes = routes.filter(
-        (route) => route.Properties.DestinationIpv6CidrBlock === '::/0',
-      );
-      expect(ipv6Routes.length).toBeGreaterThan(0);
-      ipv6Routes.forEach((route) => {
+      // Each public subnet's IPv6 default route goes through the internet gateway
+      for (const subnet of vpc.publicSubnets) {
+        const route = resourceOf(template, stack, vpc.ipv6DefaultRoutes.get(subnet)!);
+        expect(route.Properties.DestinationIpv6CidrBlock).toBe('::/0');
         expect(route.Properties.GatewayId).toBeDefined();
-      });
+      }
     });
 
     test('private subnets with egress using IPv6-only are IPv6 native without IPv4 CIDR', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -301,33 +302,20 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      expect(vpc.privateSubnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
+      for (const subnet of vpc.privateSubnets) {
+        const properties = resourceOf(template, stack, subnet).Properties;
+        expect(properties.Ipv6Native).toBe(true);
+        expect(properties.CidrBlock).toBeUndefined();
+        expect(properties.Ipv6CidrBlock).toBeDefined();
 
-      // Filter private subnets (those without MapPublicIpOnLaunch)
-      const privateSubnets = subnets.filter(
-        (subnet) => !subnet.Properties.MapPublicIpOnLaunch,
-      );
-
-      // Private subnets should be IPv6 native
-      expect(privateSubnets.length).toBeGreaterThan(0);
-      privateSubnets.forEach((subnet) => {
-        expect(subnet.Properties.Ipv6Native).toBe(true);
-        expect(subnet.Properties.CidrBlock).toBeUndefined();
-        expect(subnet.Properties.Ipv6CidrBlock).toBeDefined();
-      });
-
-      // Verify egress-only internet gateway exists
-      const egressGateways = findResourcesByType(template, 'AWS::EC2::EgressOnlyInternetGateway');
-      expect(egressGateways.length).toBe(1);
-
-      // Verify IPv6 routes through egress gateway
-      const routes = findResourcesByType(template, 'AWS::EC2::Route');
-      const ipv6EgressRoutes = routes.filter(
-        (route) =>
-          route.Properties.DestinationIpv6CidrBlock === '::/0' &&
-          route.Properties.EgressOnlyInternetGatewayId !== undefined,
-      );
-      expect(ipv6EgressRoutes.length).toBeGreaterThan(0);
+        // IPv6 leaves through the egress-only internet gateway
+        const route = resourceOf(template, stack, vpc.ipv6DefaultRoutes.get(subnet)!);
+        expect(route.Properties.DestinationIpv6CidrBlock).toBe('::/0');
+        expect(route.Properties.EgressOnlyInternetGatewayId).toEqual({
+          'Fn::GetAtt': [logicalIdOf(stack, vpc.egressOnlyInternetGateway!), 'Id'],
+        });
+      }
     });
   });
 
@@ -352,7 +340,7 @@ describe('VpcIpV6', () => {
     });
 
     test('public subnets use internet gateway for IPv6', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -365,18 +353,16 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const routes = findResourcesByType(template, 'AWS::EC2::Route');
-      const ipv6Routes = routes.filter(
-        (route) => route.Properties.DestinationIpv6CidrBlock === '::/0',
-      );
-
-      ipv6Routes.forEach((route) => {
+      expect(vpc.publicSubnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
+      for (const subnet of vpc.publicSubnets) {
+        const route = resourceOf(template, stack, vpc.ipv6DefaultRoutes.get(subnet)!);
+        expect(route.Properties.DestinationIpv6CidrBlock).toBe('::/0');
         expect(route.Properties.GatewayId).toBeDefined();
-      });
+      }
     });
 
     test('assigns unique IPv6 CIDR to each public subnet', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -389,7 +375,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.publicSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
       const ipv6Cidrs = subnets.map((s) => s.Properties.Ipv6CidrBlock);
 
       // All should be defined
@@ -426,7 +413,7 @@ describe('VpcIpV6', () => {
     });
 
     test('configures IPv6 routes for private subnets with egress gateway', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -445,20 +432,16 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const routes = findResourcesByType(template, 'AWS::EC2::Route');
-      const ipv6Routes = routes.filter(
-        (route) => route.Properties.DestinationIpv6CidrBlock === '::/0',
-      );
-
-      const egressRoutes = ipv6Routes.filter(
-        (route) => route.Properties.EgressOnlyInternetGatewayId !== undefined,
-      );
-
-      expect(egressRoutes.length).toBeGreaterThan(0);
+      expect(vpc.privateSubnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
+      for (const subnet of vpc.privateSubnets) {
+        const route = resourceOf(template, stack, vpc.ipv6DefaultRoutes.get(subnet)!);
+        expect(route.Properties.DestinationIpv6CidrBlock).toBe('::/0');
+        expect(route.Properties.EgressOnlyInternetGatewayId).toBeDefined();
+      }
     });
 
     test('private subnets can be IPv6 native', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -476,10 +459,10 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
-
-      const privateSubnets = subnets.filter((subnet) => subnet.Properties.Ipv6Native === true);
-      expect(privateSubnets.length).toBeGreaterThan(0);
+      expect(vpc.privateSubnets.length).toBeGreaterThan(0);
+      for (const subnet of vpc.privateSubnets) {
+        expect(resourceOf(template, stack, subnet).Properties.Ipv6Native).toBe(true);
+      }
     });
 
     test('does not create egress gateway when no private subnets', () => {
@@ -503,7 +486,7 @@ describe('VpcIpV6', () => {
 
   describe('Isolated subnet IPv6 configuration', () => {
     test('assigns IPv6 CIDR to isolated subnets', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Isolated',
@@ -516,7 +499,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.isolatedSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
 
       subnets.forEach((subnet) => {
         expect(subnet.Properties.Ipv6CidrBlock).toBeDefined();
@@ -524,7 +508,7 @@ describe('VpcIpV6', () => {
     });
 
     test('isolated subnets do not have IPv6 routes', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Isolated',
@@ -537,16 +521,13 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const routes = findResourcesByType(template, 'AWS::EC2::Route');
-      const ipv6Routes = routes.filter(
-        (route) => route.Properties.DestinationIpv6CidrBlock === '::/0',
-      );
-
-      expect(ipv6Routes.length).toBe(0);
+      expect(vpc.isolatedSubnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
+      expect(vpc.ipv6DefaultRoutes.size).toBe(0);
+      template.resourcePropertiesCountIs('AWS::EC2::Route', { DestinationIpv6CidrBlock: '::/0' }, 0);
     });
 
     test('isolated subnets can be IPv6 native', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Isolated',
@@ -559,7 +540,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.isolatedSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
 
       subnets.forEach((subnet) => {
         expect(subnet.Properties.Ipv6Native).toBe(true);
@@ -608,7 +590,7 @@ describe('VpcIpV6', () => {
     });
 
     test('subnets depend on IPv6 CIDR block', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -621,17 +603,17 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.publicSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
 
       // Subnets should have DependsOn for IPv6 CIDR block
       subnets.forEach((subnet) => {
-        expect(subnet.DependsOn).toBeDefined();
-        expect(Array.isArray(subnet.DependsOn)).toBe(true);
+        expect(subnet.DependsOn).toContain(logicalIdOf(stack, vpc.amazonProvidedIpv6CidrBlock!));
       });
     });
 
     test('allocates /64 IPv6 CIDR blocks for subnets', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -644,7 +626,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
+      const subnets = vpc.publicSubnets.map((subnet) => resourceOf(template, stack, subnet));
+      expect(subnets.length).toBe(TEST_AVAILABILITY_ZONES.length);
 
       // Each subnet should get an IPv6 CIDR using Fn::Cidr with /64
       subnets.forEach((subnet) => {
@@ -656,7 +639,7 @@ describe('VpcIpV6', () => {
 
   describe('CloudFormation outputs', () => {
     test('creates availability zones output', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -668,13 +651,11 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const outputs = template.toJSON().Outputs;
-      const hasAzOutput = Object.keys(outputs).some((key) => key.includes('AvailabilityZones'));
-      expect(hasAzOutput).toBe(true);
+      expect(template.toJSON().Outputs?.[stack.getLogicalId(vpc.availabilityZonesOutput)]).toBeDefined();
     });
 
     test('availability zones output contains correct value', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -686,15 +667,14 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const outputs = template.toJSON().Outputs;
-      const azOutput = Object.keys(outputs).find((key) => key.includes('AvailabilityZones'));
-      expect(azOutput).toBeDefined();
+      const output = template.toJSON().Outputs?.[stack.getLogicalId(vpc.availabilityZonesOutput)];
+      expect(output.Value).toBe(TEST_AVAILABILITY_ZONES.join(','));
       // An output only: the workshop passes nothing between stacks through exports.
-      expect(outputs[azOutput!].Export).toBeUndefined();
+      expect(output.Export).toBeUndefined();
     });
 
     test('creates IPv6 CIDR blocks output when IPv6 enabled', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -707,13 +687,12 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const outputs = template.toJSON().Outputs;
-      const hasIpv6Output = Object.keys(outputs).some((key) => key.includes('VpcIpv6CidrBlocks'));
-      expect(hasIpv6Output).toBe(true);
+      expect(vpc.ipv6CidrBlocksOutput).toBeDefined();
+      expect(template.toJSON().Outputs?.[stack.getLogicalId(vpc.ipv6CidrBlocksOutput!)]).toBeDefined();
     });
 
     test('does not create IPv6 CIDR blocks output when IPv6 disabled', () => {
-      new VpcIpV6(stack, 'Vpc', {
+      const vpc = new VpcIpV6(stack, 'Vpc', {
         subnetConfiguration: [
           {
             name: 'Public',
@@ -725,9 +704,8 @@ describe('VpcIpV6', () => {
       });
 
       const template = synthesizeStack(stack);
-      const outputs = template.toJSON().Outputs;
-      const hasIpv6Output = Object.keys(outputs).some((key) => key.includes('VpcIpv6CidrBlocks'));
-      expect(hasIpv6Output).toBe(false);
+      expect(vpc.ipv6CidrBlocksOutput).toBeUndefined();
+      expect(Object.keys(template.toJSON().Outputs ?? {})).toEqual([stack.getLogicalId(vpc.availabilityZonesOutput)]);
     });
   });
 
@@ -843,8 +821,7 @@ describe('VpcIpV6', () => {
 
       expect(vpc).toBeDefined();
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
-      expect(subnets.length).toBe(0);
+      expect(getResourceCount(template, 'AWS::EC2::Subnet')).toBe(0);
     });
 
     test('creates VPC with single subnet configuration', () => {
@@ -861,8 +838,7 @@ describe('VpcIpV6', () => {
 
       expect(vpc).toBeDefined();
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
-      expect(subnets.length).toBe(3); // One per AZ
+      expect(getResourceCount(template, 'AWS::EC2::Subnet')).toBe(3); // One per AZ
     });
 
     test('creates VPC with single availability zone', () => {
@@ -879,8 +855,7 @@ describe('VpcIpV6', () => {
 
       expect(vpc).toBeDefined();
       const template = synthesizeStack(stack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
-      expect(subnets.length).toBe(1);
+      expect(getResourceCount(template, 'AWS::EC2::Subnet')).toBe(1);
     });
 
     test('creates VPC with maximum availability zones', () => {
@@ -907,8 +882,7 @@ describe('VpcIpV6', () => {
 
       expect(vpc).toBeDefined();
       const template = synthesizeStack(newStack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
-      expect(subnets.length).toBe(3);
+      expect(getResourceCount(template, 'AWS::EC2::Subnet')).toBe(3);
     });
 
     test('creates VPC with smallest CIDR mask', () => {

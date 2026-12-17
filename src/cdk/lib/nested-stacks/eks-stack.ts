@@ -82,6 +82,18 @@ export class EKSStack extends NestedStackWithSource {
    */
   public readonly eksAppTargetGroup: elbv2.IApplicationTargetGroup;
 
+  /** The cluster, its node group and add-ons */
+  public readonly cluster: EKSCluster;
+
+  /** Istio (base, istiod, the CNI) */
+  public readonly istio: Istio;
+
+  /** The AWS Load Balancer Controller */
+  public readonly loadBalancerController: AwsLoadBalancerController;
+
+  /** The app's Deployment, Service, namespace and agent configuration */
+  public readonly app: EKSApplication;
+
   constructor(scope: cdk.Stack, id: string, props: EKSStackProps) {
     super(scope, id, props);
 
@@ -93,7 +105,7 @@ export class EKSStack extends NestedStackWithSource {
     // Create EKS cluster
     const adminRole = iam.Role.fromRoleName(this, 'AdminRole', props.adminRoleName);
 
-    const cluster = new EKSCluster(this, 'Cluster', {
+    const cluster = this.cluster = new EKSCluster(this, 'Cluster', {
       adminRole,
       cpuArch,
       vpc: props.vpc,
@@ -108,7 +120,7 @@ export class EKSStack extends NestedStackWithSource {
     this.fixUpNestedStacks();
 
     // Install Istio service mesh
-    const istio = new Istio(this, 'Istio', {
+    const istio = this.istio = new Istio(this, 'Istio', {
       cluster: cluster.cluster,
       ecrImport,
       version: props.istioVersion,
@@ -116,7 +128,7 @@ export class EKSStack extends NestedStackWithSource {
     });
 
     // Install AWS Load Balancer Controller
-    const lbController = new AwsLoadBalancerController(this, 'AwsLoadBalancerController', {
+    const lbController = this.loadBalancerController = new AwsLoadBalancerController(this, 'AwsLoadBalancerController', {
       cluster: cluster.cluster,
       ecrImport,
       version: props.awsLoadBalancerControllerVersion,
@@ -125,7 +137,7 @@ export class EKSStack extends NestedStackWithSource {
     lbController.node.addDependency(istio.waitableNode);
 
     // Deploy application
-    const app = new EKSApplication(this, 'EKSApp', {
+    const app = this.app = new EKSApplication(this, 'EKSApp', {
       cluster: cluster.cluster,
       ecrImport,
       databaseCluster: props.database,

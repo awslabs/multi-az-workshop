@@ -4,6 +4,7 @@
 import { CreApp as App } from '@cre/constructs';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import { MultiAZWorkshopStack } from '../../src/cdk/lib/multi-az-workshop-stack';
+import { ApplicationRecoveryControllerStack } from '../../src/cdk/lib/nested-stacks/application-recovery-controller-stack';
 import {
   synthesizeStack,
   getParameters,
@@ -11,7 +12,8 @@ import {
   assertResourceExists,
   assertParameterExists,
   assertResourceCount,
-  findResourcesByType,
+  getResourceCount,
+  resourceOf,
 } from '../helpers';
 
 // Mock the file system to provide versions.json for EKS stack
@@ -121,55 +123,27 @@ describe('MultiAZWorkshopStack', () => {
     });
 
     test('creates multiple nested stacks', () => {
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
       // Should have at least 5 nested stacks (network, database, ec2, eks, etc.)
-      expect(nestedStacks.length).toBeGreaterThanOrEqual(5);
+      expect(getResourceCount(template, 'AWS::CloudFormation::Stack')).toBeGreaterThanOrEqual(5);
     });
 
     test('nested stacks include network, database, EC2, and EKS stacks', () => {
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      const stackIds = nestedStacks.map((s) => s.logicalId.toLowerCase());
-
-      // Check for key nested stacks by looking for partial matches
-      const hasNetworkStack = stackIds.some((id) => id.includes('network'));
-      const hasDatabaseStack = stackIds.some((id) => id.includes('database'));
-      const hasEc2Stack = stackIds.some((id) => id.includes('ec2'));
-      const hasEksStack = stackIds.some((id) => id.includes('eks'));
-
-      expect(hasNetworkStack).toBe(true);
-      expect(hasDatabaseStack).toBe(true);
-      expect(hasEc2Stack).toBe(true);
-      expect(hasEksStack).toBe(true);
+      for (const nested of [sharedStack.networkStack, sharedStack.databaseStack, sharedStack.ec2Stack, sharedStack.eksStack]) {
+        expect(resourceOf(template, sharedStack, nested.nestedStackResource!).Type).toBe('AWS::CloudFormation::Stack');
+      }
     });
 
     test('nested stacks receive parameters from parent stack', () => {
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-
-      // Check that at least some nested stacks have parameters
-      const stacksWithParams = nestedStacks.filter(
-        (stack) => stack.Properties?.Parameters,
-      );
-      expect(stacksWithParams.length).toBeGreaterThan(0);
+      // The database stack takes the VPC from the network stack
+      const database = resourceOf(template, sharedStack, sharedStack.databaseStack.nestedStackResource!);
+      expect(Object.keys(database.Properties.Parameters).length).toBeGreaterThan(0);
     });
 
     test('nested stacks have template URLs', () => {
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-
-      nestedStacks.forEach((stack) => {
-        expect(stack.Properties?.TemplateURL).toBeDefined();
-      });
+      for (const nested of [sharedStack.networkStack, sharedStack.databaseStack, sharedStack.ec2Stack, sharedStack.eksStack,
+        sharedStack.codeDeployStack, sharedStack.faultInjectionStack]) {
+        expect(resourceOf(template, sharedStack, nested.nestedStackResource!).Properties.TemplateURL).toBeDefined();
+      }
     });
   });
 
@@ -202,21 +176,11 @@ describe('MultiAZWorkshopStack', () => {
     });
 
     test('creates VPC in nested stack', () => {
-      // VPC is created in the network nested stack
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      Template.fromStack(sharedStack.networkStack).resourceCountIs('AWS::EC2::VPC', 1);
     });
 
     test('creates database cluster in nested stack', () => {
-      // Database is created in the database nested stack
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      Template.fromStack(sharedStack.databaseStack).resourceCountIs('AWS::RDS::DBCluster', 1);
     });
 
     test('creates load balancer', () => {
@@ -284,30 +248,15 @@ describe('MultiAZWorkshopStack', () => {
     });
 
     test('creates target groups in nested stacks', () => {
-      // Target groups are created in EC2 and EKS nested stacks
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      Template.fromStack(sharedStack.ec2Stack).resourceCountIs('AWS::ElasticLoadBalancingV2::TargetGroup', 1);
     });
 
     test('creates auto scaling group in nested stack', () => {
-      // ASG is created in the EC2 fleet nested stack
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      Template.fromStack(sharedStack.ec2Stack).resourceCountIs('AWS::AutoScaling::AutoScalingGroup', 1);
     });
 
     test('creates launch template in nested stack', () => {
-      // Launch template is created in the EC2 fleet nested stack
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      Template.fromStack(sharedStack.ec2Stack).resourceCountIs('AWS::EC2::LaunchTemplate', 1);
     });
   });
 
@@ -316,14 +265,7 @@ describe('MultiAZWorkshopStack', () => {
       const template = sharedTemplate;
 
       // EKS cluster is created in the EKS nested stack
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      const hasEksStack = nestedStacks.some((s) =>
-        s.logicalId.toLowerCase().includes('eks'),
-      );
-      expect(hasEksStack).toBe(true);
+      expect(resourceOf(template, sharedStack, sharedStack.eksStack.nestedStackResource!).Type).toBe('AWS::CloudFormation::Stack');
     });
 
     test('creates EKS listener rule for specific paths', () => {
@@ -370,23 +312,18 @@ describe('MultiAZWorkshopStack', () => {
     test('configures resources for three availability zones in nested stacks', () => {
       const template = sharedTemplate;
 
-      // Subnets are in nested network stack
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      // Subnets are in the nested network stack: one per AZ for each subnet type
+      expect(sharedStack.networkStack.vpc.isolatedSubnets).toHaveLength(3);
+      expect(resourceOf(template, sharedStack, sharedStack.networkStack.nestedStackResource!).Type)
+        .toBe('AWS::CloudFormation::Stack');
     });
 
     test('creates CodeDeploy resources in nested stack', () => {
       const template = sharedTemplate;
 
-      // CodeDeploy resources are in nested stack
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      // CodeDeploy resources are in their nested stack
+      expect(resourceOf(template, sharedStack, sharedStack.codeDeployStack.nestedStackResource!).Type)
+        .toBe('AWS::CloudFormation::Stack');
     });
 
     test('creates observability resources', () => {
@@ -399,13 +336,9 @@ describe('MultiAZWorkshopStack', () => {
     test('creates fault injection and SSM resources in nested stacks', () => {
       const template = sharedTemplate;
 
-      // FIS and SSM resources are created in nested stacks
-      // Verify nested stacks exist that would contain these resources
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      // FIS and SSM resources are in the fault injection nested stack
+      expect(resourceOf(template, sharedStack, sharedStack.faultInjectionStack.nestedStackResource!).Type)
+        .toBe('AWS::CloudFormation::Stack');
     });
   });
 
@@ -430,13 +363,8 @@ describe('MultiAZWorkshopStack', () => {
     test('nested stacks are properly integrated', () => {
       const template = sharedTemplate;
 
-      const nestedStacks = findResourcesByType(
-        template,
-        'AWS::CloudFormation::Stack',
-      );
-
       // Should have multiple nested stacks
-      expect(nestedStacks.length).toBeGreaterThan(5);
+      expect(getResourceCount(template, 'AWS::CloudFormation::Stack')).toBeGreaterThan(5);
     });
 
     test('stack has proper resource dependencies', () => {
@@ -496,21 +424,18 @@ describe('MultiAZWorkshopStack', () => {
     });
 
     test('ARC evacuation method creates nested stacks', () => {
-      const nestedStacks = findResourcesByType(
-        arcTemplate,
-        'AWS::CloudFormation::Stack',
-      );
-      // ARC method should create multiple nested stacks
-      expect(nestedStacks.length).toBeGreaterThan(5);
+      // ARC: the ARC cluster, the health checks that read its routing controls, and zonal DNS
+      expect(arcStack.evacuationStack).toBeInstanceOf(ApplicationRecoveryControllerStack);
+      for (const nested of [arcStack.evacuationStack!, arcStack.healthChecksStack!, arcStack.zonalDnsStack!]) {
+        expect(resourceOf(arcTemplate, arcStack, nested.nestedStackResource!).Type).toBe('AWS::CloudFormation::Stack');
+      }
     });
 
     test('ZonalShift evacuation method creates nested stacks', () => {
-      const nestedStacks = findResourcesByType(
-        sharedTemplate,
-        'AWS::CloudFormation::Stack',
-      );
-      // ZonalShift should create nested stacks
-      expect(nestedStacks.length).toBeGreaterThan(5);
+      // Zonal shift needs no evacuation, health check or zonal DNS stack
+      expect(sharedStack.evacuationStack).toBeUndefined();
+      expect(sharedStack.healthChecksStack).toBeUndefined();
+      expect(sharedStack.zonalDnsStack).toBeUndefined();
     });
   });
 
@@ -542,48 +467,17 @@ describe('MultiAZWorkshopStack', () => {
       // Verify security groups exist (ALB security group is created)
       assertResourceExists(ipv6Template, 'AWS::EC2::SecurityGroup');
 
-      // Verify nested stacks are created
-      const nestedStacks = findResourcesByType(ipv6Template, 'AWS::CloudFormation::Stack');
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      // Verify the network stack is created with IPv6
+      expect(ipv6Stack.networkStack.vpc.ipV6Enabled).toBe(true);
     });
 
     test('IPv6 enabled adds IPv6 ingress rule to ALB security group', () => {
-      // Check for SecurityGroupIngress resources (CDK creates these separately)
-      const ingressRules = findResourcesByType(ipv6Template, 'AWS::EC2::SecurityGroupIngress');
-
-      // Also check inline ingress rules in security groups
-      const securityGroups = findResourcesByType(ipv6Template, 'AWS::EC2::SecurityGroup');
-
-      // Find IPv6 ingress rule for port 80 in separate resources
-      let ipv6IngressRule = ingressRules.find((rule) => {
-        return (
-          rule.Properties?.CidrIpv6 !== undefined &&
-          rule.Properties?.FromPort === 80 &&
-          rule.Properties?.ToPort === 80
-        );
-      });
-
-      // If not found in separate resources, check inline rules in security groups
-      if (!ipv6IngressRule) {
-        for (const sg of securityGroups) {
-          const inlineRules = sg.Properties?.SecurityGroupIngress || [];
-          const ipv6Rule = inlineRules.find(
-            (rule: any) =>
-              rule.CidrIpv6 !== undefined && rule.FromPort === 80 && rule.ToPort === 80,
-          );
-          if (ipv6Rule) {
-            ipv6IngressRule = { Properties: ipv6Rule };
-            break;
-          }
-        }
-      }
-
-      // Verify IPv6 ingress rule exists
-      expect(ipv6IngressRule).toBeDefined();
-      if (ipv6IngressRule) {
-        expect(ipv6IngressRule.Properties.IpProtocol).toBe('tcp');
-        expect(ipv6IngressRule.Properties.CidrIpv6).toBeDefined();
-      }
+      const group = resourceOf(ipv6Template, ipv6Stack, ipv6Stack.loadBalancerSecurityGroup);
+      const rules: any[] = group.Properties.SecurityGroupIngress;
+      expect(rules).toEqual(expect.arrayContaining([
+        expect.objectContaining({ IpProtocol: 'tcp', FromPort: 80, ToPort: 80, CidrIp: expect.anything() }),
+        expect.objectContaining({ IpProtocol: 'tcp', FromPort: 80, ToPort: 80, CidrIpv6: expect.anything() }),
+      ]));
     });
   });
 });

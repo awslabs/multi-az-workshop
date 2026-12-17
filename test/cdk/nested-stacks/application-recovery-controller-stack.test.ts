@@ -4,7 +4,7 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import { ApplicationRecoveryControllerStack } from '../../../src/cdk/lib/nested-stacks/application-recovery-controller-stack';
-import { synthesizeStack, findResourcesByType, findResourceByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, logicalIdOf, resourceOf } from '../../helpers/stack-helpers';
 
 describe('ApplicationRecoveryControllerStack', () => {
   let app: App;
@@ -61,9 +61,8 @@ describe('ApplicationRecoveryControllerStack', () => {
       });
       const template = Template.fromStack(arcStack);
 
-      const cluster = findResourceByType(template, 'AWS::Route53RecoveryControl::Cluster');
-      expect(cluster).toBeDefined();
-      expect(cluster.logicalId).toMatch(/Cluster/);
+      const cluster = resourceOf(template, arcStack, arcStack.cluster);
+      expect(cluster.Type).toBe('AWS::Route53RecoveryControl::Cluster');
     });
   });
 
@@ -132,13 +131,11 @@ describe('ApplicationRecoveryControllerStack', () => {
       });
       const template = Template.fromStack(arcStack);
 
-      const routingControls = findResourcesByType(template, 'AWS::Route53RecoveryControl::RoutingControl');
-      routingControls.forEach((control) => {
-        expect(control.Properties.ClusterArn).toBeDefined();
-        expect(control.Properties.ClusterArn['Fn::GetAtt']).toEqual(
-          expect.arrayContaining([expect.stringMatching(/Cluster/), 'ClusterArn']),
-        );
-      });
+      for (const control of Object.values(arcStack.routingControlsPerAvailabilityZoneId)) {
+        expect(resourceOf(template, arcStack, control).Properties.ClusterArn).toEqual({
+          'Fn::GetAtt': [logicalIdOf(arcStack, arcStack.cluster), 'ClusterArn'],
+        });
+      }
     });
 
     test('associates routing controls with control panel', () => {
@@ -147,13 +144,11 @@ describe('ApplicationRecoveryControllerStack', () => {
       });
       const template = Template.fromStack(arcStack);
 
-      const routingControls = findResourcesByType(template, 'AWS::Route53RecoveryControl::RoutingControl');
-      routingControls.forEach((control) => {
-        expect(control.Properties.ControlPanelArn).toBeDefined();
-        expect(control.Properties.ControlPanelArn['Fn::GetAtt']).toEqual(
-          expect.arrayContaining([expect.stringMatching(/ControlPlane/), 'ControlPanelArn']),
-        );
-      });
+      for (const control of Object.values(arcStack.routingControlsPerAvailabilityZoneId)) {
+        expect(resourceOf(template, arcStack, control).Properties.ControlPanelArn).toEqual({
+          'Fn::GetAtt': [logicalIdOf(arcStack, arcStack.controlPanel), 'ControlPanelArn'],
+        });
+      }
     });
 
     test('creates routing controls with sequential logical IDs', () => {
@@ -162,8 +157,11 @@ describe('ApplicationRecoveryControllerStack', () => {
       });
       const template = Template.fromStack(arcStack);
 
-      const routingControls = findResourcesByType(template, 'AWS::Route53RecoveryControl::RoutingControl');
-      const logicalIds = routingControls.map((control) => control.logicalId);
+      const logicalIds = testAvailabilityZoneIds.map(
+        (azId) => logicalIdOf(arcStack, arcStack.routingControlsPerAvailabilityZoneId[azId]),
+      );
+      expect(resourceOf(template, arcStack, arcStack.routingControlsPerAvailabilityZoneId[testAvailabilityZoneIds[0]]).Type)
+        .toBe('AWS::Route53RecoveryControl::RoutingControl');
 
       expect(logicalIds.some((id) => /AZ1/.test(id))).toBe(true);
       expect(logicalIds.some((id) => /AZ2/.test(id))).toBe(true);
@@ -213,7 +211,7 @@ describe('ApplicationRecoveryControllerStack', () => {
       });
       const template = Template.fromStack(arcStack);
 
-      const safetyRule = findResourceByType(template, 'AWS::Route53RecoveryControl::SafetyRule');
+      const safetyRule = resourceOf(template, arcStack, arcStack.safetyRule);
       expect(safetyRule.Properties.AssertionRule).toBeDefined();
       expect(safetyRule.Properties.AssertionRule.AssertedControls).toBeDefined();
       expect(safetyRule.Properties.AssertionRule.AssertedControls.length).toBe(testAvailabilityZoneIds.length);

@@ -96,6 +96,21 @@ export class FaultInjectionStack extends cdk.NestedStack {
    */
   public readonly logGroup: logs.ILogGroup;
 
+  /**
+   * The role the experiments run as
+   */
+  public readonly experimentRole: iam.Role;
+
+  /**
+   * The addLatency automation document participants run (Labs 2 and 3)
+   */
+  public readonly addLatencyDocument: ssm.CfnDocument;
+
+  /**
+   * The role the addLatency document runs as: it can start the latency experiments only
+   */
+  public readonly addLatencyRole: iam.Role;
+
   constructor(scope: cdk.Stack, id: string, props: FaultInjectionStackProps) {
     super(scope, id, props);
 
@@ -166,7 +181,7 @@ export class FaultInjectionStack extends cdk.NestedStack {
     });
 
     // Create IAM role for FIS
-    const role = new iam.Role(this, 'FISRole', {
+    const role = this.experimentRole = new iam.Role(this, 'FISRole', {
       description: 'The IAM role used by FIS',
       assumedBy: new iam.ServicePrincipal('fis.amazonaws.com'),
       managedPolicies: [
@@ -392,7 +407,7 @@ export class FaultInjectionStack extends cdk.NestedStack {
       this.cpuStressTestExperiments.push(cpuStressExperiment);
     }
 
-    this.addLatencyDocument();
+    [this.addLatencyDocument, this.addLatencyRole] = this.createAddLatencyDocument();
   }
 
   /**
@@ -400,7 +415,7 @@ export class FaultInjectionStack extends cdk.NestedStack {
    * so participants have to find the affected AZ from the dashboards. Its id stays `addLatency`
    * at the stack's top level: the guide finds it by the name pattern multi-az-workshop-*-addLatency-*.
    */
-  private addLatencyDocument(): void {
+  private createAddLatencyDocument(): [ssm.CfnDocument, iam.Role] {
     const role = new iam.Role(this, 'addLatencyRole', {
       description: 'The IAM role SSM Automation uses to start a latency experiment',
       assumedBy: new iam.ServicePrincipal('ssm.amazonaws.com'),
@@ -418,7 +433,7 @@ export class FaultInjectionStack extends cdk.NestedStack {
 
     const script = fs.readFileSync(path.join(process.cwd(), 'src', 'cdk', 'configs', 'start-latency-experiment.py'), 'utf8');
 
-    new ssm.CfnDocument(this, 'addLatency', {
+    const document = new ssm.CfnDocument(this, 'addLatency', {
       documentType: 'Automation',
       documentFormat: 'YAML',
       content: {
@@ -458,5 +473,6 @@ export class FaultInjectionStack extends cdk.NestedStack {
         outputs: ['StartExperiment.Result'],
       },
     });
+    return [document, role];
   }
 }

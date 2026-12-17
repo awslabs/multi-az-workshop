@@ -6,7 +6,7 @@ import { Template, Match } from 'aws-cdk-lib/assertions';
 import * as arc from 'aws-cdk-lib/aws-route53recoverycontrol';
 import { Route53HealthChecksStack } from '../../../src/cdk/lib/nested-stacks/route53-health-checks-stack';
 import { EvacuationMethod } from '../../../src/cdk/lib/types/evacuation-method';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, resourceOf } from '../../helpers/stack-helpers';
 
 describe('Route53HealthChecksStack', () => {
   let app: App;
@@ -127,7 +127,8 @@ describe('Route53HealthChecksStack', () => {
       });
       const template = Template.fromStack(healthCheckStack);
 
-      const healthChecks = findResourcesByType(template, 'AWS::Route53::HealthCheck');
+      const healthChecks = healthCheckStack.healthChecks.map((check) => resourceOf(template, healthCheckStack, check));
+      expect(healthChecks).toHaveLength(availabilityZoneIds.length);
       expect(healthChecks.length).toBe(availabilityZoneIds.length);
 
       // Verify each health check references a routing control
@@ -186,7 +187,8 @@ describe('Route53HealthChecksStack', () => {
       });
       const template = Template.fromStack(healthCheckStack);
 
-      const healthChecks = findResourcesByType(template, 'AWS::Route53::HealthCheck');
+      const healthChecks = healthCheckStack.healthChecks.map((check) => resourceOf(template, healthCheckStack, check));
+      expect(healthChecks).toHaveLength(availabilityZoneIds.length);
 
       // Verify resource path includes AZ ID substitution
       for (const healthCheck of healthChecks) {
@@ -208,7 +210,8 @@ describe('Route53HealthChecksStack', () => {
       });
       const template = Template.fromStack(healthCheckStack);
 
-      const healthChecks = findResourcesByType(template, 'AWS::Route53::HealthCheck');
+      const healthChecks = healthCheckStack.healthChecks.map((check) => resourceOf(template, healthCheckStack, check));
+      expect(healthChecks).toHaveLength(availabilityZoneIds.length);
       for (const healthCheck of healthChecks) {
         expect(healthCheck.Properties.HealthCheckConfig.Port).toBe(443);
       }
@@ -223,7 +226,8 @@ describe('Route53HealthChecksStack', () => {
       });
       const template = Template.fromStack(healthCheckStack);
 
-      const healthChecks = findResourcesByType(template, 'AWS::Route53::HealthCheck');
+      const healthChecks = healthCheckStack.healthChecks.map((check) => resourceOf(template, healthCheckStack, check));
+      expect(healthChecks).toHaveLength(availabilityZoneIds.length);
       for (const healthCheck of healthChecks) {
         expect(healthCheck.Properties.HealthCheckConfig.FailureThreshold).toBe(1);
       }
@@ -300,7 +304,8 @@ describe('Route53HealthChecksStack', () => {
       });
       const template = Template.fromStack(healthCheckStack);
 
-      const healthChecks = findResourcesByType(template, 'AWS::Route53::HealthCheck');
+      const healthChecks = healthCheckStack.healthChecks.map((check) => resourceOf(template, healthCheckStack, check));
+      expect(healthChecks).toHaveLength(availabilityZoneIds.length);
       for (const healthCheck of healthChecks) {
         const inverted = healthCheck.Properties.HealthCheckConfig.Inverted;
         expect(inverted === undefined || inverted === false).toBe(true);
@@ -318,7 +323,8 @@ describe('Route53HealthChecksStack', () => {
       });
       const template = Template.fromStack(healthCheckStack);
 
-      const healthChecks = findResourcesByType(template, 'AWS::Route53::HealthCheck');
+      const healthChecks = healthCheckStack.healthChecks.map((check) => resourceOf(template, healthCheckStack, check));
+      expect(healthChecks).toHaveLength(availabilityZoneIds.length);
       expect(healthChecks.length).toBe(availabilityZoneIds.length);
 
       for (const healthCheck of healthChecks) {
@@ -335,7 +341,8 @@ describe('Route53HealthChecksStack', () => {
       });
       const template = Template.fromStack(healthCheckStack);
 
-      const healthChecks = findResourcesByType(template, 'AWS::Route53::HealthCheck');
+      const healthChecks = healthCheckStack.healthChecks.map((check) => resourceOf(template, healthCheckStack, check));
+      expect(healthChecks).toHaveLength(availabilityZoneIds.length);
       for (const healthCheck of healthChecks) {
         expect(healthCheck.Properties.HealthCheckConfig).toBeDefined();
         expect(healthCheck.Properties.HealthCheckConfig.Type).toBeDefined();

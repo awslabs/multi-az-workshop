@@ -6,7 +6,7 @@ import * as cdk from 'aws-cdk-lib';
 import { Match } from 'aws-cdk-lib/assertions';
 import { OperationLogQueries } from '../../../src/cdk/lib/constructs/operation-log-queries';
 import { createMockLogGroup } from '../../helpers/mock-factories';
-import { synthesizeStack, getResourceCount, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, getResourceCount, resourceOf } from '../../helpers/stack-helpers';
 import { createTestApp } from '../../helpers/test-fixtures';
 
 describe('OperationLogQueries', () => {
@@ -151,10 +151,10 @@ describe('OperationLogQueries', () => {
       });
 
       const template = synthesizeStack(stack);
-      const queries = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
+      const count = getResourceCount(template, 'AWS::Logs::QueryDefinition');
 
       // Should have 3 regional queries + 3 queries per AZ * 2 AZs = 9 total
-      expect(queries.length).toBe(9);
+      expect(count).toBe(9);
     });
 
     test('creates per-AZ high latency log queries', () => {
@@ -233,7 +233,7 @@ describe('OperationLogQueries', () => {
     test('includes operation name in query definition names', () => {
       const logGroup = createMockLogGroup(stack, 'TestLogGroup');
 
-      new OperationLogQueries(stack, 'LogQueries', {
+      const queries = new OperationLogQueries(stack, 'LogQueries', {
         logGroups: [logGroup],
         operation: mockOperation,
         nameSuffix: '-test',
@@ -241,9 +241,10 @@ describe('OperationLogQueries', () => {
       });
 
       const template = synthesizeStack(stack);
-      const queries = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-
-      expect(queries.length).toBeGreaterThan(0);
+      const azFaults = resourceOf(template, stack, queries.perAvailabilityZone['use1-az1'].faults);
+      expect(azFaults.Properties.Name).toBe('use1-az1-TestOperation-faults-test');
+      const regionalRequests = resourceOf(template, stack, queries.regional.requests);
+      expect(JSON.stringify(regionalRequests.Properties.Name)).toContain('-testoperation-requests-test');
     });
   });
 
@@ -360,10 +361,10 @@ describe('OperationLogQueries', () => {
       });
 
       const template = synthesizeStack(stack);
-      const queries = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
+      const count = getResourceCount(template, 'AWS::Logs::QueryDefinition');
 
       // 3 regional + 3 per-AZ = 6 total
-      expect(queries.length).toBe(6);
+      expect(count).toBe(6);
     });
 
     test('creates queries for multiple availability zones', () => {
@@ -377,10 +378,10 @@ describe('OperationLogQueries', () => {
       });
 
       const template = synthesizeStack(stack);
-      const queries = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
+      const count = getResourceCount(template, 'AWS::Logs::QueryDefinition');
 
       // 3 regional + 3 per-AZ * 3 AZs = 12 total
-      expect(queries.length).toBe(12);
+      expect(count).toBe(12);
     });
 
     test('filters queries by availability zone ID', () => {
@@ -424,7 +425,7 @@ describe('OperationLogQueries', () => {
     test('query definitions have unique names', () => {
       const logGroup = createMockLogGroup(stack, 'TestLogGroup');
 
-      new OperationLogQueries(stack, 'LogQueries', {
+      const queries = new OperationLogQueries(stack, 'LogQueries', {
         logGroups: [logGroup],
         operation: mockOperation,
         nameSuffix: '-test',
@@ -432,12 +433,11 @@ describe('OperationLogQueries', () => {
       });
 
       const template = synthesizeStack(stack);
-      const queries = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
+      const all = [queries.regional, queries.perAvailabilityZone['use1-az1']]
+        .flatMap(set => [set.requests, set.highLatencyRequests, set.faults]);
+      const names = all.map(q => JSON.stringify(resourceOf(template, stack, q).Properties.Name));
 
-      const names = queries.map(q => q.Properties?.Name);
-      const uniqueNames = new Set(names);
-
-      expect(uniqueNames.size).toBe(queries.length);
+      expect(new Set(names).size).toBe(6);
     });
   });
 
@@ -445,7 +445,7 @@ describe('OperationLogQueries', () => {
     test('appends name suffix to query names', () => {
       const logGroup = createMockLogGroup(stack, 'TestLogGroup');
 
-      new OperationLogQueries(stack, 'LogQueries', {
+      const queries = new OperationLogQueries(stack, 'LogQueries', {
         logGroups: [logGroup],
         operation: mockOperation,
         nameSuffix: '-production',
@@ -453,9 +453,10 @@ describe('OperationLogQueries', () => {
       });
 
       const template = synthesizeStack(stack);
-      const queries = findResourcesByType(template, 'AWS::Logs::QueryDefinition');
-
-      expect(queries.length).toBeGreaterThan(0);
+      const az = queries.perAvailabilityZone['use1-az1'];
+      expect(resourceOf(template, stack, az.requests).Properties.Name).toBe('use1-az1-TestOperation-requests-production');
+      expect(resourceOf(template, stack, az.highLatencyRequests).Properties.Name)
+        .toBe('use1-az1-TestOperation-high-latency-requests-production');
     });
 
     test('handles empty name suffix', () => {

@@ -6,11 +6,16 @@
  * Provides reusable assertions with clear error messages
  */
 
+import { CreEcrImport } from '@cre/constructs';
+import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
+import { IConstruct } from 'constructs';
 import {
   getResourceCount,
   hasParameter,
   getParameters,
+  logicalIdOf,
+  resourceOf,
 } from './stack-helpers';
 
 /**
@@ -104,14 +109,15 @@ export interface EcrImportArtifact {
 }
 
 /**
- * The template's one CreEcrImport resource (its logical id) and the artifacts its `Artifacts`
- * property lists. The list is JSON with tokens in it (the buckets, keys and repository names), which
+ * The CreEcrImport's resource (its logical id) and the artifacts its `Artifacts` property lists.
+ * The list is JSON with tokens in it (the buckets, keys and repository names), which
  * CloudFormation joins: each token becomes 'TOKEN'.
  */
-export function ecrImportArtifacts(template: Template): { id: string; artifacts: EcrImportArtifact[] } {
-  const imports = Object.entries(template.findResources('Custom::CreEcrImport'));
-  expect(imports).toHaveLength(1);
-  const [id, resource] = imports[0] as [string, any];
+export function ecrImportArtifacts(template: Template, stack: cdk.Stack, ecrImport: CreEcrImport): { id: string; artifacts: EcrImportArtifact[] } {
+  // The import's custom resource (its `ready`, which CreEcrImport keeps private: the child `Imports`).
+  const imports: IConstruct = ecrImport.node.findChild('Imports');
+  const resource = resourceOf(template, stack, imports);
+  const id = logicalIdOf(stack, imports);
   const value = resource.Properties.Artifacts;
   const text = typeof value === 'string'
     ? value

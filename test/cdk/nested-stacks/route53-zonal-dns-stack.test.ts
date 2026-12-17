@@ -7,7 +7,7 @@ import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import { Route53ZonalDnsStack } from '../../../src/cdk/lib/nested-stacks/route53-zonal-dns-stack';
 import { createMockVpc, createMockLoadBalancer } from '../../helpers/mock-factories';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, getResourceCount, logicalIdOf, resourceOf } from '../../helpers/stack-helpers';
 
 describe('Route53ZonalDnsStack', () => {
   let app: App;
@@ -142,8 +142,7 @@ describe('Route53ZonalDnsStack', () => {
       const template = Template.fromStack(dnsStack);
 
       // Should create records for each AZ
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-      expect(recordSets.length).toBeGreaterThan(0);
+      expect(getResourceCount(template, 'AWS::Route53::RecordSet')).toBeGreaterThan(0);
     });
 
     test('creates A records for IPv4', () => {
@@ -167,9 +166,9 @@ describe('Route53ZonalDnsStack', () => {
       });
       const template = Template.fromStack(dnsStack);
 
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-      const aliasRecords = recordSets.filter((r: any) => r.Properties.AliasTarget);
-      expect(aliasRecords.length).toBeGreaterThan(0);
+      const records = [...Object.values(dnsStack.records.zonalRecords), ...Object.values(dnsStack.records.weightedRecords)];
+      expect(records).toHaveLength(2 * Object.keys(availabilityZoneMap).length);
+      for (const record of records) expect(resourceOf(template, dnsStack, record).Properties.AliasTarget).toBeDefined();
     });
 
     test('associates records with hosted zone', () => {
@@ -180,9 +179,11 @@ describe('Route53ZonalDnsStack', () => {
       });
       const template = Template.fromStack(dnsStack);
 
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
+      const recordSets = [...Object.values(dnsStack.records.zonalRecords), ...Object.values(dnsStack.records.weightedRecords)]
+        .map((record) => resourceOf(template, dnsStack, record));
+      expect(recordSets).toHaveLength(Object.keys(availabilityZoneMap).length * 2);
       for (const recordSet of recordSets) {
-        expect(recordSet.Properties.HostedZoneId).toBeDefined();
+        expect(recordSet.Properties.HostedZoneId).toEqual({ Ref: logicalIdOf(dnsStack, dnsStack.hostedZone) });
       }
     });
   });
@@ -197,12 +198,9 @@ describe('Route53ZonalDnsStack', () => {
       });
       const template = Template.fromStack(dnsStack);
 
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-      const wwwRecords = recordSets.filter((r: any) => {
-        const name = r.Properties.Name;
-        return name && (name.includes('www') || name['Fn::Join']);
-      });
-      expect(wwwRecords.length).toBeGreaterThan(0);
+      for (const record of Object.values(dnsStack.records.weightedRecords)) {
+        expect(JSON.stringify(resourceOf(template, dnsStack, record).Properties.Name)).toContain('www.');
+      }
     });
 
     test('creates weighted records when enabled', () => {
@@ -214,9 +212,11 @@ describe('Route53ZonalDnsStack', () => {
       const template = Template.fromStack(dnsStack);
 
       // LoadBalancerZonalDnsRecords creates weighted records by default
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-      const weightedRecords = recordSets.filter((r: any) => r.Properties.Weight !== undefined);
-      expect(weightedRecords.length).toBeGreaterThan(0);
+      for (const [zoneName, record] of Object.entries(dnsStack.records.weightedRecords)) {
+        const properties = resourceOf(template, dnsStack, record).Properties;
+        expect(properties.Weight).toBe(100);
+        expect(properties.SetIdentifier).toBe(availabilityZoneMap[zoneName]);
+      }
     });
 
     test('creates records for each availability zone', () => {
@@ -302,8 +302,7 @@ describe('Route53ZonalDnsStack', () => {
       const template = Template.fromStack(dnsStack);
 
       template.resourceCountIs('AWS::Route53::HostedZone', 1);
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-      expect(recordSets.length).toBeGreaterThan(0);
+      expect(getResourceCount(template, 'AWS::Route53::RecordSet')).toBeGreaterThan(0);
     });
 
     test('hosted zone has correct resource type', () => {
@@ -314,9 +313,7 @@ describe('Route53ZonalDnsStack', () => {
       });
       const template = Template.fromStack(dnsStack);
 
-      const hostedZones = findResourcesByType(template, 'AWS::Route53::HostedZone');
-      expect(hostedZones.length).toBe(1);
-      expect(hostedZones[0].Type).toBe('AWS::Route53::HostedZone');
+      expect(resourceOf(template, dnsStack, dnsStack.hostedZone).Type).toBe('AWS::Route53::HostedZone');
     });
 
     test('record sets have correct resource type', () => {
@@ -327,7 +324,9 @@ describe('Route53ZonalDnsStack', () => {
       });
       const template = Template.fromStack(dnsStack);
 
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
+      const recordSets = [...Object.values(dnsStack.records.zonalRecords), ...Object.values(dnsStack.records.weightedRecords)]
+        .map((record) => resourceOf(template, dnsStack, record));
+      expect(recordSets).toHaveLength(Object.keys(availabilityZoneMap).length * 2);
       for (const recordSet of recordSets) {
         expect(recordSet.Type).toBe('AWS::Route53::RecordSet');
       }
@@ -382,8 +381,7 @@ describe('Route53ZonalDnsStack', () => {
       });
       const template = Template.fromStack(dnsStack);
 
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-      expect(recordSets.length).toBeGreaterThan(0);
+      expect(getResourceCount(template, 'AWS::Route53::RecordSet')).toBeGreaterThan(0);
     });
 
     test('creates DNS records for network load balancer', () => {
@@ -399,8 +397,7 @@ describe('Route53ZonalDnsStack', () => {
       });
       const template = Template.fromStack(dnsStack);
 
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-      expect(recordSets.length).toBeGreaterThan(0);
+      expect(getResourceCount(template, 'AWS::Route53::RecordSet')).toBeGreaterThan(0);
     });
 
     test('alias records reference load balancer', () => {
@@ -411,8 +408,8 @@ describe('Route53ZonalDnsStack', () => {
       });
       const template = Template.fromStack(dnsStack);
 
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-      const aliasRecords = recordSets.filter((r: any) => r.Properties.AliasTarget);
+      const aliasRecords = [...Object.values(dnsStack.records.zonalRecords), ...Object.values(dnsStack.records.weightedRecords)]
+        .map((record) => resourceOf(template, dnsStack, record));
 
       expect(aliasRecords.length).toBeGreaterThan(0);
 

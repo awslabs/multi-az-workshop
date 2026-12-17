@@ -17,7 +17,7 @@ import {
   ecrImportArtifacts,
 } from '../../helpers/assertion-helpers';
 import { createMockVpc } from '../../helpers/mock-factories';
-import { synthesizeStack } from '../../helpers/stack-helpers';
+import { resourceOf, synthesizeStack } from '../../helpers/stack-helpers';
 import { createTestApp, createTestStack } from '../../helpers/test-fixtures';
 
 describe('EKSApplication', () => {
@@ -30,13 +30,6 @@ describe('EKSApplication', () => {
   let assetsBucket: s3.Bucket;
   let sharedTemplate: any;
   let application: EKSApplication;
-
-  /** The template resource a construct synthesizes to (down its default children). */
-  const resourceOf = (construct: { node: any }): any => {
-    let cfn: any = construct;
-    while (cfn && !(cfn instanceof cdk.CfnElement)) cfn = cfn.node.defaultChild;
-    return sharedTemplate.toJSON().Resources[stack.getLogicalId(cfn)];
-  };
 
   // Create shared resources once for all tests
   beforeAll(() => {
@@ -109,7 +102,7 @@ describe('EKSApplication', () => {
       });
     });
     test('tags both images with their content hash, never latest (a tag already in ECR is never pushed again)', () => {
-      const { artifacts } = ecrImportArtifacts(sharedTemplate);
+      const { artifacts } = ecrImportArtifacts(sharedTemplate, stack, ecrImport);
       expect(artifacts).toHaveLength(2);
       for (const a of artifacts) expect(a.tag).toMatch(/^[0-9a-f]{64}$/);
     });
@@ -287,14 +280,14 @@ describe('EKSApplication', () => {
     });
 
     test("gives the agent sidecar its node's name, as K8S_NODE_NAME (k8sattributes) and HOST_NAME (eks detector)", () => {
-      const manifest = JSON.stringify(resourceOf(application.deployment).Properties.Manifest);
+      const manifest = JSON.stringify(resourceOf(sharedTemplate, stack, application.deployment).Properties.Manifest);
       for (const name of ['K8S_NODE_NAME', 'HOST_NAME']) {
         expect(manifest).toContain(`{\\"name\\":\\"${name}\\",\\"valueFrom\\":{\\"fieldRef\\":{\\"fieldPath\\":\\"spec.nodeName\\"}}}`);
       }
     });
 
     test("binds the app's service account to read-only pods, namespaces and ReplicaSets (k8sattributes)", () => {
-      const raw = resourceOf(application.agentClusterRole).Properties.Manifest;
+      const raw = resourceOf(sharedTemplate, stack, application.agentClusterRole).Properties.Manifest;
       const [role, binding] = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw));
       expect(role.kind).toBe('ClusterRole');
       expect(role.rules).toEqual([
@@ -305,12 +298,12 @@ describe('EKSApplication', () => {
       expect(binding.roleRef).toEqual({ kind: 'ClusterRole', name: role.metadata.name, apiGroup: 'rbac.authorization.k8s.io' });
       expect(binding.subjects).toEqual([{ kind: 'ServiceAccount', name: 'test-app-sa', namespace: 'test-app' }]);
       // The pods start only once their service account can read
-      expect(resourceOf(application.deployment).DependsOn)
+      expect(resourceOf(sharedTemplate, stack, application.deployment).DependsOn)
         .toContain(stack.getLogicalId(application.agentClusterRole.node.findChild('Resource').node.defaultChild as cdk.CfnElement));
     });
 
     test("gives the agent sidecar the cluster's name, so its OpenTelemetry pipeline needs no EC2 tag lookup", () => {
-      const manifest = JSON.stringify(resourceOf(application.deployment).Properties.Manifest);
+      const manifest = JSON.stringify(resourceOf(sharedTemplate, stack, application.deployment).Properties.Manifest);
       // The env entry, then the cluster's name: the cluster's Ref (a token in the manifest's join).
       const clusterRef = JSON.stringify({ Ref: stack.getLogicalId(cluster.node.defaultChild as cdk.CfnElement) });
       const entry = manifest.indexOf('K8S_CLUSTER_NAME');
@@ -340,13 +333,9 @@ describe('EKSApplication', () => {
     });
 
     test('configures EMF and an OpenTelemetry OTLP receiver in agent config, no X-Ray daemon', () => {
-      const templateJson = sharedTemplate.toJSON();
-      const resources = Object.values(templateJson.Resources || {});
-      const manifests = resources
-        .filter((resource: any) => resource.Type === 'Custom::AWSCDK-EKS-KubernetesResource')
-        .map((resource: any) => JSON.stringify(resource.Properties?.Manifest || ''));
-      const agentConfig = manifests.find((m) => m.includes('cwagentconfig.json'));
-      expect(agentConfig).toBeDefined();
+      const configMap = resourceOf(sharedTemplate, stack, application.agentConfigMap);
+      const agentConfig = JSON.stringify(configMap.Properties.Manifest);
+      expect(agentConfig).toContain('cwagentconfig.json');
       expect(agentConfig).toContain('emf');
       expect(agentConfig).toContain('opentelemetry');
       expect(agentConfig).toContain('0.0.0.0:4318');

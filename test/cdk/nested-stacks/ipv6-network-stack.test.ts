@@ -5,7 +5,7 @@ import * as cdk from 'aws-cdk-lib';
 import { App, Stack } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { IpV6NetworkStack } from '../../../src/cdk/lib/nested-stacks/ipv6-network-stack';
-import { synthesizeStack, findResourcesByType, getResourceCount } from '../../helpers/stack-helpers';
+import { synthesizeStack, getResourceCount, resourceOf } from '../../helpers/stack-helpers';
 
 describe('IpV6NetworkStack', () => {
   let app: App;
@@ -112,11 +112,10 @@ describe('IpV6NetworkStack', () => {
       });
 
       const template = Template.fromStack(networkStack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
-
-      subnets.forEach((subnet) => {
-        expect(subnet.Properties.CidrBlock).toMatch(/^192\.168\.\d+\.0\/24$/);
-      });
+      expect(networkStack.vpc.isolatedSubnets).toHaveLength(testAzs.length);
+      for (const subnet of networkStack.vpc.isolatedSubnets) {
+        expect(resourceOf(template, networkStack, subnet).Properties.CidrBlock).toMatch(/^192\.168\.\d+\.0\/24$/);
+      }
     });
 
     test('creates subnets in specified availability zones', () => {
@@ -125,9 +124,8 @@ describe('IpV6NetworkStack', () => {
       });
 
       const template = Template.fromStack(networkStack);
-      const subnets = findResourcesByType(template, 'AWS::EC2::Subnet');
-
-      expect(subnets.length).toBe(testAzs.length);
+      const zones = networkStack.vpc.isolatedSubnets.map((subnet) => resourceOf(template, networkStack, subnet).Properties.AvailabilityZone);
+      expect(zones).toEqual(testAzs);
     });
 
     test('creates route tables for subnets', () => {
@@ -165,113 +163,44 @@ describe('IpV6NetworkStack', () => {
   });
 
   describe('VPC endpoints', () => {
-    test('creates S3 gateway endpoint', () => {
+    test('creates the S3 gateway endpoint', () => {
       const networkStack = new IpV6NetworkStack(parentStack, 'NetworkStack', {
         availabilityZoneNames: testAzs,
       });
 
       const template = Template.fromStack(networkStack);
-      const endpoints = findResourcesByType(template, 'AWS::EC2::VPCEndpoint');
-
-      const s3Endpoint = endpoints.find((ep) => {
-        const serviceName = ep.Properties.ServiceName;
-        if (serviceName && serviceName['Fn::Join']) {
-          const parts = serviceName['Fn::Join'][1];
-          return parts && parts.some((part: string) => part === '.s3');
-        }
-        return false;
-      });
-
-      expect(s3Endpoint).toBeDefined();
-      expect(s3Endpoint.Properties.VpcEndpointType).toBe('Gateway');
+      const s3 = resourceOf(template, networkStack, networkStack.s3Endpoint);
+      expect(s3.Properties.VpcEndpointType).toBe('Gateway');
+      expect(JSON.stringify(s3.Properties.ServiceName)).toContain('.s3');
     });
 
-    test('creates SSM interface endpoint', () => {
+    // What the isolated subnets reach AWS through: the agents (logs, monitoring, X-Ray's OTLP
+    // traces), the app (Secrets Manager, STS), SSM, CodeDeploy, ECR and EKS.
+    test.each([
+      'ssm', 'ssmmessages', 'ec2messages', 'logs', 'monitoring', 'xray', 'secretsmanager', 'sts',
+      'codedeploy', 'codedeploy-commands-secure', 'ecr.api', 'ecr.dkr', 'eks', 'eks-auth',
+    ])('creates the %s interface endpoint, private DNS on', (shortName) => {
       const networkStack = new IpV6NetworkStack(parentStack, 'NetworkStack', {
         availabilityZoneNames: testAzs,
       });
 
       const template = Template.fromStack(networkStack);
-      const endpoints = findResourcesByType(template, 'AWS::EC2::VPCEndpoint');
-
-      // Verify at least one interface endpoint with PrivateDnsEnabled exists
-      const interfaceEndpoints = endpoints.filter((ep) =>
-        ep.Properties.VpcEndpointType === 'Interface' &&
-        ep.Properties.PrivateDnsEnabled === true,
-      );
-
-      expect(interfaceEndpoints.length).toBeGreaterThan(0);
+      const endpoint = networkStack.interfaceEndpoints[shortName];
+      expect(endpoint).toBeDefined();
+      const resource = resourceOf(template, networkStack, endpoint);
+      expect(resource.Properties.VpcEndpointType).toBe('Interface');
+      expect(resource.Properties.PrivateDnsEnabled).toBe(true);
     });
 
-    test('creates CloudWatch Logs interface endpoint', () => {
+    test('creates a security group for each interface endpoint', () => {
       const networkStack = new IpV6NetworkStack(parentStack, 'NetworkStack', {
         availabilityZoneNames: testAzs,
       });
 
       const template = Template.fromStack(networkStack);
-      const endpoints = findResourcesByType(template, 'AWS::EC2::VPCEndpoint');
-
-      // Verify interface endpoints exist
-      const interfaceEndpoints = endpoints.filter((ep) =>
-        ep.Properties.VpcEndpointType === 'Interface',
-      );
-
-      expect(interfaceEndpoints.length).toBeGreaterThan(10);
-    });
-
-    test('creates multiple interface endpoints', () => {
-      const networkStack = new IpV6NetworkStack(parentStack, 'NetworkStack', {
-        availabilityZoneNames: testAzs,
-      });
-
-      const template = Template.fromStack(networkStack);
-      const endpointCount = getResourceCount(template, 'AWS::EC2::VPCEndpoint');
-
-      // Should have 1 gateway endpoint (S3) + multiple interface endpoints
-      expect(endpointCount).toBeGreaterThan(10);
-    });
-
-    test('creates security groups for interface endpoints', () => {
-      const networkStack = new IpV6NetworkStack(parentStack, 'NetworkStack', {
-        availabilityZoneNames: testAzs,
-      });
-
-      const template = Template.fromStack(networkStack);
-      const securityGroupCount = getResourceCount(template, 'AWS::EC2::SecurityGroup');
-      expect(securityGroupCount).toBeGreaterThan(0);
-    });
-
-    test('creates EKS interface endpoint', () => {
-      const networkStack = new IpV6NetworkStack(parentStack, 'NetworkStack', {
-        availabilityZoneNames: testAzs,
-      });
-
-      const template = Template.fromStack(networkStack);
-      const endpoints = findResourcesByType(template, 'AWS::EC2::VPCEndpoint');
-
-      // Verify multiple interface endpoints exist (EKS and EKS-auth are both created)
-      const interfaceEndpoints = endpoints.filter((ep) =>
-        ep.Properties.VpcEndpointType === 'Interface',
-      );
-
-      expect(interfaceEndpoints.length).toBeGreaterThan(15);
-    });
-
-    test('creates ECR interface endpoints', () => {
-      const networkStack = new IpV6NetworkStack(parentStack, 'NetworkStack', {
-        availabilityZoneNames: testAzs,
-      });
-
-      const template = Template.fromStack(networkStack);
-      const endpoints = findResourcesByType(template, 'AWS::EC2::VPCEndpoint');
-
-      // Verify multiple interface endpoints exist (including ECR API and Docker)
-      const interfaceEndpoints = endpoints.filter((ep) =>
-        ep.Properties.VpcEndpointType === 'Interface',
-      );
-
-      // The stack creates many interface endpoints including ECR
-      expect(interfaceEndpoints.length).toBeGreaterThan(18);
+      for (const endpoint of Object.values(networkStack.interfaceEndpoints)) {
+        expect(resourceOf(template, networkStack, endpoint).Properties.SecurityGroupIds).toHaveLength(1);
+      }
     });
   });
 
@@ -317,10 +246,9 @@ describe('IpV6NetworkStack', () => {
       });
 
       const template = Template.fromStack(networkStack);
-      const vpc = findResourcesByType(template, 'AWS::EC2::VPC')[0];
-
+      expect(resourceOf(template, networkStack, networkStack.vpc).Type).toBe('AWS::EC2::VPC');
       // When restrictDefaultSecurityGroup is false, no custom resource is created
-      expect(vpc).toBeDefined();
+      expect(getResourceCount(template, 'Custom::VpcRestrictDefaultSG')).toBe(0);
     });
   });
 

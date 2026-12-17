@@ -31,6 +31,17 @@ export class IpV6NetworkStack extends NestedStackWithSource {
    */
   public readonly availabilityZoneNames: string[];
 
+  /**
+   * The S3 gateway endpoint
+   */
+  public readonly s3Endpoint: ec2.GatewayVpcEndpoint;
+
+  /**
+   * The interface endpoints in the isolated subnets, by their service's short name (`ssm`,
+   * `logs`, `xray`, `ecr.dkr`, ...)
+   */
+  public readonly interfaceEndpoints: Readonly<Record<string, ec2.InterfaceVpcEndpoint>>;
+
   constructor(scope: cdk.Stack, id: string, props: IpV6NetworkStackProps) {
     super(scope, id, props);
 
@@ -61,11 +72,11 @@ export class IpV6NetworkStack extends NestedStackWithSource {
     });
 
     // Add S3 Gateway Endpoint
-    this.vpc.addGatewayEndpoint('s3', {
+    this.s3Endpoint = this.vpc.addGatewayEndpoint('s3', {
       service: ec2.GatewayVpcEndpointAwsService.S3,
     });
 
-    const interfaceEndpoints: ec2.InterfaceVpcEndpointAwsService[] = [
+    const services: ec2.InterfaceVpcEndpointAwsService[] = [
       ec2.InterfaceVpcEndpointAwsService.SSM,
       ec2.InterfaceVpcEndpointAwsService.SSM_MESSAGES,
       ec2.InterfaceVpcEndpointAwsService.KMS,
@@ -90,13 +101,14 @@ export class IpV6NetworkStack extends NestedStackWithSource {
       ec2.InterfaceVpcEndpointAwsService.STEP_FUNCTIONS_SYNC
     ]
 
-    interfaceEndpoints.forEach(endpoint => {
-      this.vpc.addInterfaceEndpoint(endpoint.shortName + "vpce", {
-        service: endpoint,
+    this.interfaceEndpoints = Object.fromEntries(services.map((service) => [
+      service.shortName,
+      this.vpc.addInterfaceEndpoint(service.shortName + 'vpce', {
+        service,
         subnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
         privateDnsEnabled: true,
         open: true,
-      });
-    });
+      }),
+    ]));
   }
 }

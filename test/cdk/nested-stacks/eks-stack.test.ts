@@ -11,7 +11,7 @@ import * as rds from 'aws-cdk-lib/aws-rds';
 import { IPAddressType } from '../../../src/cdk/lib/constructs/ip-address-type';
 import { VpcIpV6, IVpcIpV6 } from '../../../src/cdk/lib/constructs/vpc-ipv6-construct';
 import { EKSStack } from '../../../src/cdk/lib/nested-stacks/eks-stack';
-import { synthesizeStack, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, getResourceCount, logicalIdOf, resourceOf } from '../../helpers/stack-helpers';
 
 
 describe('EKSStack', () => {
@@ -109,8 +109,8 @@ describe('EKSStack', () => {
     });
 
     test('creates nested stack resource', () => {
-      const nestedStacks = findResourcesByType(sharedParentTemplate, 'AWS::CloudFormation::Stack');
-      expect(nestedStacks.length).toBeGreaterThan(0);
+      expect(resourceOf(sharedParentTemplate, parentStack, sharedEksStack.nestedStackResource!).Type)
+        .toBe('AWS::CloudFormation::Stack');
     });
   });
 
@@ -120,23 +120,19 @@ describe('EKSStack', () => {
     });
 
     test('configures cluster with specified name', () => {
-      const clusters = findResourcesByType(sharedTemplate, 'AWS::EKS::Cluster');
-      expect(clusters.length).toBe(1);
-      // Cluster name is set via the Name property or derived from the construct
-      expect(clusters[0].Properties).toBeDefined();
+      const cluster = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.cluster.cluster);
+      expect(cluster.Properties.Name).toBe('multi-az-workshop-eks-cluster-v2');
     });
 
     test('creates cluster with admin role access', () => {
-      const clusters = findResourcesByType(sharedTemplate, 'AWS::EKS::Cluster');
-      expect(clusters.length).toBe(1);
-      expect(clusters[0].Properties.RoleArn).toBeDefined();
+      const cluster = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.cluster.cluster);
+      expect(cluster.Properties.RoleArn).toBeDefined();
     });
   });
 
   describe('node group configuration', () => {
     test('creates node group', () => {
-      const nodeGroups = findResourcesByType(sharedTemplate, 'AWS::EKS::Nodegroup');
-      expect(nodeGroups.length).toBeGreaterThan(0);
+      expect(getResourceCount(sharedTemplate, 'AWS::EKS::Nodegroup')).toBeGreaterThan(0);
     });
 
     test('configures node group with VPC subnets', () => {
@@ -148,33 +144,23 @@ describe('EKSStack', () => {
 
   describe('IAM roles and policies', () => {
     test('creates IAM roles for cluster', () => {
-      const roles = findResourcesByType(sharedTemplate, 'AWS::IAM::Role');
-      expect(roles.length).toBeGreaterThan(0);
+      expect(getResourceCount(sharedTemplate, 'AWS::IAM::Role')).toBeGreaterThan(0);
     });
 
     test('creates service account for AWS Load Balancer Controller', () => {
-      const serviceAccounts = findResourcesByType(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-      const saResources = serviceAccounts.filter((sa: any) => {
-        const manifest = sa.Properties?.Manifest;
-        if (typeof manifest === 'string') {
-          return manifest.includes('ServiceAccount');
-        }
-        return JSON.stringify(manifest).includes('ServiceAccount');
-      });
-      expect(saResources.length).toBeGreaterThan(0);
+      const serviceAccount = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.loadBalancerController.serviceAccount);
+      expect(JSON.stringify(serviceAccount.Properties.Manifest)).toContain('ServiceAccount');
     });
   });
 
   describe('VPC and subnet configuration', () => {
     test('uses provided VPC', () => {
-      const clusters = findResourcesByType(sharedTemplate, 'AWS::EKS::Cluster');
-      expect(clusters.length).toBe(1);
-      expect(clusters[0].Properties.ResourcesVpcConfig).toBeDefined();
+      const cluster = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.cluster.cluster);
+      expect(cluster.Properties.ResourcesVpcConfig).toBeDefined();
     });
 
     test('creates security groups for cluster', () => {
-      const securityGroups = findResourcesByType(sharedTemplate, 'AWS::EC2::SecurityGroup');
-      expect(securityGroups.length).toBeGreaterThan(0);
+      expect(getResourceCount(sharedTemplate, 'AWS::EC2::SecurityGroup')).toBeGreaterThan(0);
     });
   });
 
@@ -196,25 +182,15 @@ describe('EKSStack', () => {
 
   describe('Istio installation', () => {
     test('installs Istio components', () => {
-      const helmCharts = findResourcesByType(sharedTemplate, 'Custom::AWSCDK-EKS-HelmChart');
-      const istioCharts = helmCharts.filter((chart: any) => {
-        const chartName = chart.Properties?.Chart;
-        const repository = chart.Properties?.Repository;
-        const chartStr = typeof chartName === 'string' ? chartName : JSON.stringify(chartName);
-        const repoStr = typeof repository === 'string' ? repository : JSON.stringify(repository);
-        return chartStr.includes('istio') || repoStr.includes('istio');
-      });
-      expect(istioCharts.length).toBeGreaterThan(0);
+      const { base, istiod, cni } = sharedEksStack.istio.charts;
+      expect([base, istiod, cni].map((c) => resourceOf(sharedTemplate, sharedEksStack, c).Properties.Chart)).toEqual(['base', 'istiod', 'cni']);
     });
   });
 
   describe('AWS Load Balancer Controller installation', () => {
     test('installs AWS Load Balancer Controller', () => {
-      const helmCharts = findResourcesByType(sharedTemplate, 'Custom::AWSCDK-EKS-HelmChart');
-      const lbControllerCharts = helmCharts.filter((chart: any) =>
-        chart.Properties?.Chart?.includes('aws-load-balancer-controller'),
-      );
-      expect(lbControllerCharts.length).toBeGreaterThan(0);
+      const chart = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.loadBalancerController.chart);
+      expect(chart.Properties.Chart).toBe('aws-load-balancer-controller');
     });
 
     // A TargetGroupBinding's finalizer is removed by the controller, which runs
@@ -223,46 +199,28 @@ describe('EKSStack', () => {
     // dependencies it deleted the nodes and the agent alongside the binding and
     // the binding's delete hung until the custom resource timed out.
     test('Helm chart depends on the node group and the Pod Identity agent add-on', () => {
-      const charts = sharedTemplate.findResources('Custom::AWSCDK-EKS-HelmChart', {
-        Properties: { Chart: 'aws-load-balancer-controller' },
-      });
-      const chartIds = Object.keys(charts);
-      expect(chartIds).toHaveLength(1);
-      const dependsOn: string[] = charts[chartIds[0]].DependsOn ?? [];
-
-      const nodegroupIds = Object.keys(sharedTemplate.findResources('AWS::EKS::Nodegroup'));
-      const addonIds = Object.keys(sharedTemplate.findResources('AWS::EKS::Addon', {
-        Properties: { AddonName: 'eks-pod-identity-agent' },
-      }));
-      expect(nodegroupIds).toHaveLength(1);
-      expect(addonIds).toHaveLength(1);
-      expect(dependsOn).toEqual(expect.arrayContaining([...nodegroupIds, ...addonIds]));
+      const dependsOn: string[] = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.loadBalancerController.chart).DependsOn ?? [];
+      expect(dependsOn).toEqual(expect.arrayContaining([
+        logicalIdOf(sharedEksStack, sharedEksStack.cluster.nodegroup),
+        logicalIdOf(sharedEksStack, sharedEksStack.cluster.podIdentityAgent),
+      ]));
     });
   });
 
   describe('application deployment', () => {
     test('deploys EKS application', () => {
-      const k8sResources = findResourcesByType(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-      expect(k8sResources.length).toBeGreaterThan(0);
+      expect(getResourceCount(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource')).toBeGreaterThan(0);
     });
 
     test('creates namespace for application', () => {
-      const k8sResources = findResourcesByType(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-      const namespaces = k8sResources.filter((resource: any) => {
-        const manifest = resource.Properties?.Manifest;
-        if (typeof manifest === 'string') {
-          return manifest.includes('Namespace');
-        }
-        return JSON.stringify(manifest).includes('Namespace');
-      });
-      expect(namespaces.length).toBeGreaterThan(0);
+      const namespace = resourceOf(sharedTemplate, sharedEksStack, sharedEksStack.app.namespace);
+      expect(JSON.stringify(namespace.Properties.Manifest)).toContain('Namespace');
     });
   });
 
   describe('CloudFormation resources', () => {
     test('creates ECR repositories', () => {
-      const repositories = findResourcesByType(sharedTemplate, 'AWS::ECR::Repository');
-      expect(repositories.length).toBeGreaterThan(0);
+      expect(getResourceCount(sharedTemplate, 'AWS::ECR::Repository')).toBeGreaterThan(0);
     });
   });
 });

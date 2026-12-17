@@ -24,11 +24,14 @@ export interface TransactionSearchProps {
 export class TransactionSearch extends Construct {
   public readonly config: xray.CfnTransactionSearchConfig;
 
+  /** The CloudWatch Logs resource policy that lets X-Ray write the spans */
+  public readonly resourcePolicy: logs.CfnResourcePolicy;
+
   constructor(scope: Construct, id: string, props: TransactionSearchProps = {}) {
     super(scope, id);
 
     // X-Ray writes the spans to CloudWatch Logs: aws/spans, and Application Signals' data group.
-    const access = new logs.CfnResourcePolicy(this, 'XRayLogsAccess', {
+    const access = this.resourcePolicy = new logs.CfnResourcePolicy(this, 'XRayLogsAccess', {
       // Account-wide names: the stack's own, so another stack's policy is never replaced.
       policyName: `${Aws.STACK_NAME}-TransactionSearchAccess`,
       policyDocument: JSON.stringify({

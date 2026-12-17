@@ -4,7 +4,7 @@
 import { KubectlV37Layer } from '@aws-cdk/lambda-layer-kubectl-v37';
 import { CreEcrImport } from '@cre/constructs';
 import * as cdk from 'aws-cdk-lib';
-import { Match, Template } from 'aws-cdk-lib/assertions';
+import { Match } from 'aws-cdk-lib/assertions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as eks from 'aws-cdk-lib/aws-eks-v2';
 import * as s3 from 'aws-cdk-lib/aws-s3';
@@ -16,7 +16,7 @@ import {
   ecrImportArtifacts,
 } from '../../helpers/assertion-helpers';
 import { createMockVpc } from '../../helpers/mock-factories';
-import { synthesizeStack } from '../../helpers/stack-helpers';
+import { logicalIdOf, resourceOf, synthesizeStack } from '../../helpers/stack-helpers';
 import { createTestApp, createTestStack } from '../../helpers/test-fixtures';
 
 describe('AwsLoadBalancerController', () => {
@@ -26,6 +26,9 @@ describe('AwsLoadBalancerController', () => {
   let sharedCluster: eks.Cluster;
   let sharedEcrImport: CreEcrImport;
   let sharedTemplate: any;
+  let sharedController: AwsLoadBalancerController;
+  let sharedNodegroup: eks.Nodegroup;
+  let sharedPodIdentityAgent: eks.Addon;
 
   beforeAll(() => {
     sharedApp = createTestApp();
@@ -60,14 +63,14 @@ describe('AwsLoadBalancerController', () => {
     sharedEcrImport = new CreEcrImport(sharedStack, 'EcrImport');
 
     // What the controller needs to run: nodes and the Pod Identity agent
-    const nodegroup = sharedCluster.addNodegroupCapacity('Nodes', { minSize: 1 });
-    const podIdentityAgent = new eks.Addon(sharedStack, 'PodIdentityAgent', {
+    const nodegroup = sharedNodegroup = sharedCluster.addNodegroupCapacity('Nodes', { minSize: 1 });
+    const podIdentityAgent = sharedPodIdentityAgent = new eks.Addon(sharedStack, 'PodIdentityAgent', {
       cluster: sharedCluster,
       addonName: 'eks-pod-identity-agent',
     });
 
     // Create the load balancer controller with default configuration
-    new AwsLoadBalancerController(sharedStack, 'LoadBalancerController', {
+    sharedController = new AwsLoadBalancerController(sharedStack, 'LoadBalancerController', {
       cluster: sharedCluster,
       ecrImport: sharedEcrImport,
       workloadCapacity: new DependencyGroup(nodegroup, podIdentityAgent),
@@ -236,7 +239,7 @@ describe('AwsLoadBalancerController', () => {
     test('loads the controller image and chart into ECR, as the chart values name them', () => {
       sharedTemplate.hasResourceProperties('AWS::ECR::Repository', { RepositoryName: 'eks/aws-load-balancer-controller' });
       sharedTemplate.hasResourceProperties('AWS::ECR::Repository', { RepositoryName: 'aws-load-balancer-controller' });
-      const { artifacts } = ecrImportArtifacts(sharedTemplate);
+      const { artifacts } = ecrImportArtifacts(sharedTemplate, sharedStack, sharedEcrImport);
       expect(artifacts.map((a) => [a.kind, a.tag]).sort()).toEqual([['helm', '3.0.0'], ['image', 'v3.0.0-linux_arm64']]);
     });
   });
@@ -254,16 +257,11 @@ describe('AwsLoadBalancerController', () => {
     });
 
     test('Helm chart depends on the workload capacity (nodes and Pod Identity agent)', () => {
-      const template = Template.fromStack(sharedStack);
-      const charts = template.findResources('Custom::AWSCDK-EKS-HelmChart');
-      const chartIds = Object.keys(charts);
-      expect(chartIds).toHaveLength(1);
-      const expected = [
-        ...Object.keys(template.findResources('AWS::EKS::Nodegroup')),
-        ...Object.keys(template.findResources('AWS::EKS::Addon')),
-      ];
-      expect(expected).toHaveLength(2);
-      expect(charts[chartIds[0]].DependsOn).toEqual(expect.arrayContaining(expected));
+      const chart = resourceOf(sharedTemplate, sharedStack, sharedController.chart);
+      expect(chart.DependsOn).toEqual(expect.arrayContaining([
+        logicalIdOf(sharedStack, sharedNodegroup),
+        logicalIdOf(sharedStack, sharedPodIdentityAgent),
+      ]));
     });
 
     test('pod identity depends on service account', () => {

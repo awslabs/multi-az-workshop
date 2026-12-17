@@ -6,7 +6,7 @@ import { Match } from 'aws-cdk-lib/assertions';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import { LoadBalancerZonalDnsRecords } from '../../../src/cdk/lib/constructs/load-balancer-zonal-dns-records';
 import { createMockVpc, createMockLoadBalancer } from '../../helpers/mock-factories';
-import { synthesizeStack, getResourceCount, findResourcesByType } from '../../helpers/stack-helpers';
+import { synthesizeStack, getResourceCount, resourceOf } from '../../helpers/stack-helpers';
 import { createTestApp } from '../../helpers/test-fixtures';
 
 describe('LoadBalancerZonalDnsRecords', () => {
@@ -83,7 +83,7 @@ describe('LoadBalancerZonalDnsRecords', () => {
         zoneName: 'example.com',
       });
 
-      new LoadBalancerZonalDnsRecords(stack, 'ZonalDns', {
+      const zonalDns = new LoadBalancerZonalDnsRecords(stack, 'ZonalDns', {
         loadBalancer,
         hostedZone,
         addWeightedRecord: true,
@@ -96,10 +96,15 @@ describe('LoadBalancerZonalDnsRecords', () => {
       });
 
       const template = synthesizeStack(stack);
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-
-      // Should have 3 zonal records + 3 weighted records = 6 total
-      expect(recordSets.length).toBeGreaterThanOrEqual(6);
+      for (const [zoneName, zoneId] of [['us-east-1a', 'use1-az1'], ['us-east-1b', 'use1-az2'], ['us-east-1c', 'use1-az3']]) {
+        const zonal = resourceOf(template, stack, zonalDns.zonalRecords[zoneName]);
+        expect(zonal.Type).toBe('AWS::Route53::RecordSet');
+        expect(JSON.stringify(zonal.Properties.Name)).toContain(zoneId);
+        expect(zonal.Properties.Weight).toBeUndefined();
+        const weighted = resourceOf(template, stack, zonalDns.weightedRecords[zoneName]);
+        expect(weighted.Properties.SetIdentifier).toBe(zoneId);
+        expect(weighted.Properties.Weight).toBe(100);
+      }
     });
 
     test('creates weighted records for regional DNS', () => {
@@ -227,7 +232,7 @@ describe('LoadBalancerZonalDnsRecords', () => {
         zoneName: 'example.com',
       });
 
-      new LoadBalancerZonalDnsRecords(stack, 'ZonalDns', {
+      const zonalDns = new LoadBalancerZonalDnsRecords(stack, 'ZonalDns', {
         loadBalancer,
         hostedZone,
         addWeightedRecord: true,
@@ -238,9 +243,9 @@ describe('LoadBalancerZonalDnsRecords', () => {
       });
 
       const template = synthesizeStack(stack);
-      const recordSets = findResourcesByType(template, 'AWS::Route53::RecordSet');
-
-      expect(recordSets.length).toBeGreaterThan(0);
+      expect(Object.keys(zonalDns.zonalRecords)).toEqual(['us-east-1a']);
+      expect(resourceOf(template, stack, zonalDns.zonalRecords['us-east-1a']).Type).toBe('AWS::Route53::RecordSet');
+      expect(resourceOf(template, stack, zonalDns.weightedRecords['us-east-1a']).Properties.SetIdentifier).toBe('use1-az1');
     });
   });
 

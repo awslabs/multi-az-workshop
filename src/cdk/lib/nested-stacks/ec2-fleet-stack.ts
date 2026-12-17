@@ -121,6 +121,16 @@ export class EC2FleetStack extends cdk.NestedStack {
    */
   public readonly targetGroup: elbv2.IApplicationTargetGroup;
 
+  /**
+   * The instances' role
+   */
+  public readonly instanceRole: iam.Role;
+
+  /**
+   * The instances' security group: the app's port from the load balancer
+   */
+  public readonly securityGroup: ec2.SecurityGroup;
+
   private readonly cwAgentConfig: ssm.IStringParameter;
 
   constructor(scope: cdk.Stack, id: string, props: EC2FleetStackProps) {
@@ -300,12 +310,12 @@ export class EC2FleetStack extends cdk.NestedStack {
     });
 
     // Create IAM role
-    const role = new iam.Role(this, 'InstanceRole', {
+    const role = this.instanceRole = new iam.Role(this, 'InstanceRole', {
       description: 'The IAM role used by the front-end EC2 fleet',
       path: iamResourcePath,
       assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com'),
       managedPolicies: [
-        iam.ManagedPolicy.fromManagedPolicyArn(this, 'CWAgent', 'arn:aws:iam::aws:policy/CloudWatchAgentAdminPolicy'),
+        iam.ManagedPolicy.fromAwsManagedPolicyName('CloudWatchAgentAdminPolicy'),
         iam.ManagedPolicy.fromAwsManagedPolicyName('CloudWatchAgentServerPolicy'),
         ec2ManagedPolicy,
         s3PatchingManagedPolicy,
@@ -317,7 +327,7 @@ export class EC2FleetStack extends cdk.NestedStack {
     });
 
     // Create security group
-    const sg = new ec2.SecurityGroup(this, 'frontendSecurityGroup', {
+    const sg = this.securityGroup = new ec2.SecurityGroup(this, 'frontendSecurityGroup', {
       description: 'Allow inbound access from the load balancer and public clients',
       vpc: props.vpc,
     });
