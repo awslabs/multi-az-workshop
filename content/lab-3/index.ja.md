@@ -84,15 +84,11 @@ weight : 40
 ```json
 {
     "_aws": {
-        "Timestamp": 1719073281270,
+        "Timestamp": 1797485175058,
         "CloudWatchMetrics": [
             {
                 "Namespace": "multi-az-workshop/frontend",
                 "Metrics": [
-                    {
-                        "Name": "SuccessLatency",
-                        "Unit": "Milliseconds"
-                    },
                     {
                         "Name": "Success",
                         "Unit": "Count"
@@ -108,6 +104,10 @@ weight : 40
                     {
                         "Name": "Failure",
                         "Unit": "Count"
+                    },
+                    {
+                        "Name": "SuccessLatency",
+                        "Unit": "Milliseconds"
                     }
                 ],
                 "Dimensions": [
@@ -119,31 +119,55 @@ weight : 40
                     [
                         "Operation",
                         "Region"
+                    ],
+                    [
+                        "Region",
+                        "InstanceId"
+                    ],
+                    [
+                        "Region",
+                        "HostId"
+                    ],
+                    [
+                        "Operation",
+                        "Region",
+                        "InstanceId"
+                    ],
+                    [
+                        "Operation",
+                        "Region",
+                        "HostId"
                     ]
                 ]
             }
         ],
-        "LogGroupName": "/multi-az-workshop/frontend"
+        "LogGroupName": "/multi-az-workshop/frontend",
+        "LogStreamName": "multi-az-workshop-app-545b6ddfff-cfwvs"
     },
-    "RequestId": "9aeb228b-5833-4c4a-90a2-b4efe86f9bdb",
-    "InstanceId": "multi-az-workshop-app-7bfcb9657f-vhscl",
-    "Ec2InstanceId": "i-0623c1307f7d06028",
-    "AZ": "us-east-1b",
-    "HttpStatusCode": 200,
-    "Host": "us-east-1c.internal-multi--alb8a-ghkyzldbal7g-1689442580.us-east-1.elb.amazonaws.com",
-    "SourceIp": "192.168.0.145",
-    "XRayTraceId": "Self=1-6676fa01-2362a70c18704d6560ea5c7f;Root=1-6676f9f4-17945ac70e1cea2158bf253f;Parent=44dc880efaeade3c;Sampled=1;Lineage=00f48b1e:0",
-    "TraceId": "00-e59bc76562570eda97f5f003edb009ad-aa6c83f6b69ded41-00",
+    "AZ": "us-east-2c",
     "Path": "/home",
+    "Environment": "EKS",
+    "Host": "internal-multi--alb8a-lsx8i5wj0iyd-941604708.us-east-2.elb.amazonaws.com",
+    "SourceIp": "::ffff:127.0.0.6",
+    "X-Forwarded-For": [
+        "192.168.2.249"
+    ],
+    "X-Amzn-Trace-Id": "Self=1-6b237277-29cb59dd2072bbf564e4dc6a;Root=1-6b23723a-12e36eb673ebdd2302fd41dd;Parent=be333b90a056da8b;Sampled=1;Lineage=1:55b6009d:0",
+    "TraceId": "00-6b23723a12e36eb673ebdd2302fd41dd-5cded277524b6c73-01",
+    "InvocationId": "2cb44d89-ab0c-4a12-9aa2-db74cc5e2383",
+    "LambdaRequestId": "7cde50a8-765a-4f89-8cb4-84f673ea6fe9",
+    "HttpStatusCode": 200,
+    "RequestId": "a39232e4-6b64-4688-b580-7b342bc491e9",
     "Operation": "Home",
-    "Region": "us-east-1",
-    "AZ-ID": "use1-az4",
-    "LogGroupName": "/multi-az-workshop/frontend",
-    "SuccessLatency": 18,
+    "Region": "us-east-2",
+    "AZ-ID": "use2-az3",
+    "InstanceId": "i-0e668671eff7415e8",
+    "HostId": "multi-az-workshop-app-545b6ddfff-cfwvs",
     "Success": 1,
     "Fault": 0,
     "Error": 0,
-    "Failure": 0
+    "Failure": 0,
+    "SuccessLatency": 6.25
 }
 ```
 
