@@ -15,7 +15,7 @@ const project = new CreWorkshopStudio({
   // Delete the stacks again after each deploy from main that succeeded: nothing stays up to age into security findings.
   teardownAfterDeploy: true,
   devDeps: [
-    '@cdklabs/multi-az-observability@0.0.1-alpha.60',
+    '@cdklabs/multi-az-observability@0.0.1-alpha.71',
     '@aws-cdk/lambda-layer-kubectl-v37@^2.0.0',
     'fast-check@^3.15.0',
   ],
