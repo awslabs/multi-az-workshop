@@ -1,6 +1,8 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import * as fs from 'fs';
+import * as path from 'path';
 import { KubectlV37Layer } from '@aws-cdk/lambda-layer-kubectl-v37';
 import { CreEcrImport } from '@cre/constructs';
 import * as cdk from 'aws-cdk-lib';
@@ -17,8 +19,10 @@ import {
   ecrImportArtifacts,
 } from '../../helpers/assertion-helpers';
 import { createMockVpc } from '../../helpers/mock-factories';
-import { resourceOf, synthesizeStack } from '../../helpers/stack-helpers';
+import { logicalIdOf, resourceOf, synthesizeStack } from '../../helpers/stack-helpers';
 import { createTestApp, createTestStack } from '../../helpers/test-fixtures';
+
+const CHART = path.join(__dirname, '..', '..', '..', 'src', 'cdk', 'charts', 'multi-az-workshop-app');
 
 describe('EKSApplication', () => {
   let app: cdk.App;
@@ -189,101 +193,70 @@ describe('EKSApplication', () => {
     });
   });
 
-  describe('service configuration', () => {
-    test('creates Kubernetes service', () => {
-      assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
-        Manifest: Match.stringLikeRegexp('.*Service.*'),
-      });
-    });
-
-    test('configures service with ClusterIP type', () => {
-      assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
-        Manifest: Match.stringLikeRegexp('.*ClusterIP.*'),
-      });
-    });
-
-    test('configures service port', () => {
-      assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
-        Manifest: Match.stringLikeRegexp('.*5000.*'),
-      });
-    });
-
-    test('enables topology-aware routing', () => {
-      assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
-        Manifest: Match.stringLikeRegexp('.*topology-mode.*auto.*'),
-      });
-    });
-  });
-
-  describe('deployment configuration', () => {
-    test('creates Kubernetes deployment', () => {
-      assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-    });
-
-    test('configures deployment with 6 replicas', () => {
-      const count = sharedTemplate.toJSON().Resources;
-      const k8sResources = Object.values(count).filter(
-        (r: any) => r.Type === 'Custom::AWSCDK-EKS-KubernetesResource',
-      );
-      expect(k8sResources.length).toBeGreaterThan(5);
-    });
-
-    test('configures rolling update strategy', () => {
-      assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-    });
-
-    test('configures topology spread constraints', () => {
-      const templateJson = sharedTemplate.toJSON();
-      const resources = Object.values(templateJson.Resources || {});
-      const hasTopologySpread = resources.some((resource: any) => {
-        if (resource.Type === 'Custom::AWSCDK-EKS-KubernetesResource') {
-          const manifest = resource.Properties?.Manifest || '';
-          const manifestStr = typeof manifest === 'string' ? manifest : JSON.stringify(manifest);
-          return manifestStr.includes('topologySpreadConstraints');
-        }
-        return false;
-      });
-      expect(hasTopologySpread).toBe(true);
-    });
-
-    test('configures termination grace period', () => {
-      assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-    });
-
-    test("runs only the app (no agent sidecar), sending EMF and spans to the add-on's agent Service", () => {
-      // The manifest is a Fn::Join of JSON text and tokens: each token becomes TOKEN.
-      const raw = resourceOf(sharedTemplate, stack, application.deployment).Properties.Manifest;
+  describe('the app chart (Helm, installed with --wait)', () => {
+    // The chart's Values: JSON text joined with tokens (the image, the secret, the target group), each token as TOKEN
+    const values = () => {
+      const raw = resourceOf(sharedTemplate, stack, application.chart).Properties.Values;
       const text = typeof raw === 'string' ? raw
         : raw['Fn::Join'][1].map((part: any) => (typeof part === 'string' ? part : 'TOKEN')).join('');
-      const [deployment] = JSON.parse(text);
-      const containers = deployment.spec.template.spec.containers;
-      expect(containers.map((c: any) => c.name)).toEqual(['test-app-app']);
-      expect(deployment.spec.template.spec.volumes).toBeUndefined();
-      const env = Object.fromEntries(containers[0].env.map((e: any) => [e.name, e.value ?? e.valueFrom]));
-      expect(env.AWS_EMF_AGENT_ENDPOINT).toBe('tcp://cloudwatch-agent.amazon-cloudwatch:25888');
-      expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBe('http://cloudwatch-agent.amazon-cloudwatch:4318');
-      expect(env.AWS_EMF_LOG_STREAM_NAME).toEqual({ fieldRef: { fieldPath: 'metadata.name' } });
+      return JSON.parse(text);
+    };
+    const template = (name: string) => fs.readFileSync(path.join(CHART, 'templates', name), 'utf-8');
+
+    test('waits for the pods to be Ready (up to 10 minutes), so a failed rollout fails the stack', () => {
+      const chart = resourceOf(sharedTemplate, stack, application.chart);
+      expect(chart.Type).toBe('Custom::AWSCDK-EKS-HelmChart');
+      expect(chart.Properties.Wait).toBe(true);
+      expect(chart.Properties.Timeout).toBe('600s');
+      expect(chart.Properties.Namespace).toBe('test-app');
+      expect(chart.Properties.Release).toBe('test-app-app');
+      expect(chart.Properties.CreateNamespace).toBeUndefined(); // the namespace is the construct's own (Istio's injection label)
+      expect(chart.Properties.ChartAssetURL).toBeDefined();
     });
 
-  });
-
-  describe('Istio virtual service', () => {
-    test('creates Istio virtual service', () => {
-      assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
-        Manifest: Match.stringLikeRegexp('.*VirtualService.*'),
+    test("gives the chart every value it uses, from the construct's own objects", () => {
+      expect(values()).toEqual({
+        app: 'test-app-app',
+        service: 'test-app-service',
+        serviceAccount: 'test-app-sa',
+        image: expect.stringMatching(/^TOKEN\.dkr\.ecr\.TOKEN\.TOKEN\/TOKEN:[0-9a-f]{64}$/),
+        replicas: 6,
+        port: 5000,
+        shutdownSeconds: 30,
+        dbSecret: 'TOKEN',
+        cloudWatchAgentService: 'cloudwatch-agent.amazon-cloudwatch',
+        targetGroupArn: 'TOKEN',
+        podAnnotations: { 'version': 'TOKEN', 'multi-az-workshop/istio-proxy': '1.29.10-distroless' },
       });
+      // Each value the templates read is one the construct sets
+      const used = new Set(fs.readdirSync(path.join(CHART, 'templates'))
+        .flatMap((f) => [...template(f).matchAll(/\.Values\.(\w+)/g)].map((m) => m[1])));
+      expect([...used].filter((v) => !(v in values()))).toEqual([]);
     });
 
-    test("routes only the app's own Service, never other in-cluster names (the CloudWatch agent's OTLP Service)", () => {
-      const raw = resourceOf(sharedTemplate, stack, application.virtualService).Properties.Manifest;
-      const [virtualService] = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw));
-      expect(virtualService.spec.hosts).toEqual(['test-app-service.test-app.svc.cluster.local']);
+    test('is installed after the namespace, the service account, its Pod Identity association and the image', () => {
+      const dependsOn: string[] = resourceOf(sharedTemplate, stack, application.chart).DependsOn;
+      expect(dependsOn).toContain(logicalIdOf(stack, application.namespace));
+      expect(dependsOn.some((id) => /PodIdentityAssociation/.test(id))).toBe(true);
     });
 
-    test('configures virtual service routing', () => {
-      assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
-        Manifest: Match.stringLikeRegexp('.*networking\\.istio\\.io.*'),
-      });
+    test('the Deployment is Ready only once /health answers, and runs only the app', () => {
+      const deployment = template('deployment.yaml');
+      expect(deployment).toMatch(/readinessProbe:\s+httpGet:\s+path: \/health\s+port: \{\{ \.Values\.port \}\}/);
+      // One container: the app (the CloudWatch agent is the add-on's, on each node)
+      expect(deployment.match(/^\s+image: /gm)).toHaveLength(1);
+      expect(deployment).toContain('value: tcp://{{ .Values.cloudWatchAgentService }}:25888');
+      expect(deployment).toContain('value: http://{{ .Values.cloudWatchAgentService }}:4318');
+      expect(deployment).toMatch(/AWS_EMF_LOG_STREAM_NAME\s+valueFrom:\s+fieldRef:\s+fieldPath: metadata.name/);
+    });
+
+    test("the VirtualService routes only the app's own Service (not the CloudWatch agent's OTLP Service)", () => {
+      expect(template('virtualservice.yaml')).toMatch(/hosts:\s+- \{\{ \.Values\.service \}\}\.\{\{ \.Release\.Namespace \}\}\.svc\.cluster\.local\s+http:/);
+    });
+
+    test('the Service keeps topology-aware routing and the TargetGroupBinding binds it to the target group', () => {
+      expect(template('service.yaml')).toContain('service.kubernetes.io/topology-mode: auto');
+      expect(template('targetgroupbinding.yaml')).toContain('targetGroupARN: {{ .Values.targetGroupArn | quote }}');
     });
   });
 
@@ -334,28 +307,6 @@ describe('EKSApplication', () => {
     });
   });
 
-  describe('target group binding', () => {
-    test('creates target group binding', () => {
-      assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-    });
-
-    test('binds to service port 5000', () => {
-      assertResourceProperties(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource', {
-        Manifest: Match.stringLikeRegexp('.*port.*5000.*'),
-      });
-    });
-  });
-
-  describe('application dependencies', () => {
-    test('namespace depends on cluster', () => {
-      assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-    });
-
-    test('deployment depends on service', () => {
-      assertResourceExists(sharedTemplate, 'Custom::AWSCDK-EKS-KubernetesResource');
-    });
-  });
-
   describe('public interface', () => {
     test('exposes target group property', () => {
       expect(application.appTargetGroup).toBeDefined();
@@ -369,7 +320,4 @@ describe('EKSApplication', () => {
     });
   });
 
-  test('the pod template names the Istio proxy, so a new proxy rolls the pods', () => {
-    expect(JSON.stringify(sharedTemplate.toJSON())).toContain('multi-az-workshop/istio-proxy\\":\\"1.29.10-distroless');
-  });
 });

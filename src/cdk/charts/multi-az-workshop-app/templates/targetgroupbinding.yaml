@@ -1,0 +1,11 @@
+apiVersion: elbv2.k8s.aws/v1beta1
+kind: TargetGroupBinding
+metadata:
+  name: {{ .Release.Namespace }}-target-group-binding
+  namespace: {{ .Release.Namespace }}
+spec:
+  serviceRef:
+    name: {{ .Values.service }}
+    port: {{ .Values.port }}
+  targetGroupARN: {{ .Values.targetGroupArn | quote }}
+  targetType: ip

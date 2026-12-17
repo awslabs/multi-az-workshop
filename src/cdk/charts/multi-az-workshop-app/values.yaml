@@ -1,0 +1,15 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+# Every value is set by the EKSApplication construct (src/cdk/lib/constructs/eks-application.ts):
+# the chart has no defaults of its own to drift from it.
+app: ""
+service: ""
+serviceAccount: ""
+image: ""
+replicas: 6
+port: 5000
+shutdownSeconds: 30
+dbSecret: ""
+cloudWatchAgentService: ""
+targetGroupArn: ""
+podAnnotations: {}
