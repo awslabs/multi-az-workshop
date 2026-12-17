@@ -67,7 +67,11 @@ interface Artifact {
 export class CreEcrImport extends Construct {
   public readonly project: codebuild.Project;
   private readonly artifacts: Artifact[] = [];
-  private readonly ready: cdk.CustomResource;
+  /**
+   * The one custom resource that loads every artifact: each artifact's `ready` is this. Its
+   * `Artifacts` property lists them (kind, bucket, key, repository, tag), for a test to read.
+   */
+  public readonly ready: cdk.CustomResource;
   /** The handler that looks up which tags are in ECR already (it needs DescribeImages on each repository). */
   private readonly lookup: lambda.Function;
 
