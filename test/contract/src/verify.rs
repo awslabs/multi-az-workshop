@@ -157,9 +157,48 @@ fn untrusted_certificate(got: &Value) -> Vec<String> {
     diffs
 }
 
+/// A refused password fails `/ride` with a 500 whose response and record keep the host but not
+/// the user the server named.
+fn credentials_refused(got: &Value) -> Vec<String> {
+    let mut diffs = Vec::new();
+    let exchange = &got["exchanges"][0];
+    if exchange["response"]["status"] != 500 {
+        diffs.push("/ride: the status isn't 500".to_string());
+    }
+    let detail = exchange["response"]["body"]["detail"].as_str().unwrap_or_default();
+    let exception = exchange["emf"][0]["Exception"].as_str().unwrap_or_default();
+    for (what, text) in [("response", detail), ("record", exception)] {
+        if text.contains("user \"postgres\"") || text.contains("user \\\"postgres\\\"") {
+            diffs.push(format!("/ride: the {what} names the database user"));
+        }
+        if !text.contains("127.0.0.1:5432") {
+            diffs.push(format!("/ride: the {what} doesn't name the database's address"));
+        }
+    }
+    if !exception.contains("<redacted>") {
+        diffs.push("/ride: the record's Exception doesn't show the redaction".to_string());
+    }
+    diffs
+}
+
 pub fn run(golden_dir: &Path) -> anyhow::Result<()> {
     let mut failures = 0;
     for (platform, name, got) in capture::run()? {
+        // No scenario lets a database password reach a response or a record.
+        let leaks = got.get("passwordLeaks").and_then(Value::as_u64).unwrap_or(1);
+        if leaks > 0 {
+            report(platform, name, &["a database password appears in a response or a record".to_string()], &mut failures);
+            continue;
+        }
+        let mut got = got;
+        if let Some(map) = got.as_object_mut() {
+            map.remove("passwordLeaks");
+        }
+        if name == "database-credentials-refused" {
+            let diffs = credentials_refused(&got);
+            report(platform, name, &diffs, &mut failures);
+            continue;
+        }
         if name == "database-certificate-untrusted" {
             let diffs = untrusted_certificate(&got);
             if !diffs.is_empty() {
@@ -174,7 +213,6 @@ pub fn run(golden_dir: &Path) -> anyhow::Result<()> {
         let file = golden_dir.join(platform.name()).join(format!("{name}.json"));
         let golden: Value = serde_json::from_str(&std::fs::read_to_string(&file)?)?;
         let mut diffs = Vec::new();
-        let mut got = got;
         // The Rust app never calls IMDS while serving, and its startup calls aren't the C# app's.
         if got["imdsCallsDuringRequests"] != Value::Array(Vec::new()) {
             diffs.push(format!("imdsCallsDuringRequests: {} (want none)", got["imdsCallsDuringRequests"]));

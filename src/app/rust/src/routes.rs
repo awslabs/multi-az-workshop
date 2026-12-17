@@ -114,12 +114,13 @@ async fn ride(State(state): State<AppState>, metrics: Metrics, trace: Option<Ext
             json_response(StatusCode::OK, body)
         }
         Err(error) => {
+            // Never the username or password (a server error can name the user).
             metrics.with(|m| {
-                m.put_property("Exception", format!("{error:#}"));
+                m.put_property("Exception", database.redact(&format!("{error:#}")));
             });
             // The message only: never a call stack (the C# app sent the whole .NET exception).
             let mut detail = location(&state.env, 500);
-            detail.as_object_mut().unwrap().shift_insert(1, "exception".into(), error.to_string().into());
+            detail.as_object_mut().unwrap().shift_insert(1, "exception".into(), database.redact(&error.to_string()).into());
             problem(StatusCode::INTERNAL_SERVER_ERROR, detail, trace.as_deref())
         }
     }
