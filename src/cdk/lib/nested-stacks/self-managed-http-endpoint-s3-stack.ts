@@ -117,7 +117,8 @@ export class SelfManagedHttpEndpointS3Stack extends cdk.NestedStack {
             name: 'EvacuateAZ',
             action: 'aws:executeScript',
             inputs: {
-              Runtime: 'python3.8',
+              // The newest Python aws:executeScript supports (python3.8 is no longer one of them).
+              Runtime: 'python3.12',
               Handler: 'handler',
               InputPayload: { AZ: '{{AZ}}', Bucket: this.bucket.bucketName },
               Script: cdk.Fn.join('\n', [
