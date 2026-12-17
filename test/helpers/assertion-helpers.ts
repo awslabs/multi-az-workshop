@@ -9,7 +9,6 @@
 import { CreEcrImport } from '@cre/constructs';
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
-import { IConstruct } from 'constructs';
 import {
   getResourceCount,
   hasParameter,
@@ -114,8 +113,8 @@ export interface EcrImportArtifact {
  * CloudFormation joins: each token becomes 'TOKEN'.
  */
 export function ecrImportArtifacts(template: Template, stack: cdk.Stack, ecrImport: CreEcrImport): { id: string; artifacts: EcrImportArtifact[] } {
-  // The import's custom resource (its `ready`, which CreEcrImport keeps private: the child `Imports`).
-  const imports: IConstruct = ecrImport.node.findChild('Imports');
+  // The import's one custom resource
+  const imports = ecrImport.ready;
   const resource = resourceOf(template, stack, imports);
   const id = logicalIdOf(stack, imports);
   const value = resource.Properties.Artifacts;

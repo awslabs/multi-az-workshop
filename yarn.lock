@@ -442,13 +442,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@cdklabs/multi-az-observability@npm:0.0.1-alpha.60":
-  version: 0.0.1-alpha.60
-  resolution: "@cdklabs/multi-az-observability@npm:0.0.1-alpha.60"
+"@cdklabs/multi-az-observability@npm:0.0.1-alpha.71":
+  version: 0.0.1-alpha.71
+  resolution: "@cdklabs/multi-az-observability@npm:0.0.1-alpha.71"
   peerDependencies:
-    aws-cdk-lib: ^2.189.1
-    constructs: ^10.0.5
-  checksum: 10c0/2d5678e8b8d1dade19aa347f6a1ed25374831b5b25d0eeb848d06fdea3b6fcf6e3cee09d4a6de5dc0098bf44af78d5bbc2a98982a13f6dfa3ff827c28c051e62
+    aws-cdk-lib: ^2.279.0
+    constructs: ^10.5.1
+  checksum: 10c0/3da7be91e38e12401a7b23d4805cae51b55a05f8fb15f4412705e7376cf6b00b52ba64ac9b1bd2c9f0435903a65df3954f29f0475c4d757262dcc3b6d2c024de
   languageName: node
   linkType: hard
 
@@ -5183,7 +5183,7 @@ __metadata:
   resolution: "multi-az-workshop@workspace:."
   dependencies:
     "@aws-cdk/lambda-layer-kubectl-v37": "npm:^2.0.0"
-    "@cdklabs/multi-az-observability": "npm:0.0.1-alpha.60"
+    "@cdklabs/multi-az-observability": "npm:0.0.1-alpha.71"
     "@cre/constructs": "link:./cre-constructs"
     "@stylistic/eslint-plugin": "npm:^2"
     "@types/jest": "npm:^30.0.0"
