@@ -3,6 +3,7 @@
 
 import { KubectlV37Layer as KubectlLayer } from '@aws-cdk/lambda-layer-kubectl-v37';
 import * as cdk from 'aws-cdk-lib';
+import { Aws } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as eks from 'aws-cdk-lib/aws-eks-v2';
 import * as eks_legacy from 'aws-cdk-lib/aws-eks';
@@ -443,13 +444,13 @@ export class EKSCluster extends Construct {
       principalArn: userKubectlRole.roleArn,
       accessPolicies: [
         {
-          policyArn: "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy",
+          policyArn: `arn:${Aws.PARTITION}:eks::aws:cluster-access-policy/AmazonEKSEditPolicy`,
           accessScope: {
             type: "cluster"
           }
         },
         {
-          policyArn: "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy",
+          policyArn: `arn:${Aws.PARTITION}:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy`,
           accessScope: {
             type: "cluster"
           }

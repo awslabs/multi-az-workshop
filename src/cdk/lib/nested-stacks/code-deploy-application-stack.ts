@@ -106,21 +106,9 @@ export class CodeDeployApplicationStack extends NestedStackWithSource {
       description: 'The IAM role used by CodeDeploy',
       assumedBy: new iam.ServicePrincipal('codedeploy.amazonaws.com'),
       managedPolicies: [
-        iam.ManagedPolicy.fromManagedPolicyArn(
-          this,
-          'ServiceRolePolicy',
-          'arn:aws:iam::aws:policy/service-role/AWSCodeDeployRole',
-        ),
-        iam.ManagedPolicy.fromManagedPolicyArn(
-          this,
-          'ECSPolicy',
-          'arn:aws:iam::aws:policy/AWSCodeDeployRoleForECS',
-        ),
-        iam.ManagedPolicy.fromManagedPolicyArn(
-          this,
-          'LambdaPolicy',
-          'arn:aws:iam::aws:policy/service-role/AWSCodeDeployRoleForLambda',
-        ),
+        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSCodeDeployRole'),
+        iam.ManagedPolicy.fromAwsManagedPolicyName('AWSCodeDeployRoleForECS'),
+        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSCodeDeployRoleForLambda'),
         codedeployManagedPolicy,
       ],
     });
