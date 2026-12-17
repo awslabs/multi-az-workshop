@@ -67,6 +67,9 @@ export class EKSApplication extends Construct {
   /** The app's Deployment */
   public readonly deployment: eks.KubernetesManifest;
 
+  /** The Istio VirtualService that routes the app's own Service */
+  public readonly virtualService: eks.KubernetesManifest;
+
   constructor(scope: Construct, id: string, props: EKSApplicationProps) {
     super(scope, id);
 
@@ -209,7 +212,7 @@ export class EKSApplication extends Construct {
     );
 
     // Create Istio virtual service
-    const istioVirtualService = new eks.KubernetesManifest(this, 'IstioVirtualService', {
+    const istioVirtualService = this.virtualService = new eks.KubernetesManifest(this, 'IstioVirtualService', {
       cluster: props.cluster,
       manifest: [
         {
@@ -220,7 +223,10 @@ export class EKSApplication extends Construct {
             namespace: props.namespace,
           },
           spec: {
-            hosts: ['*.local'],
+            // The app's own Service only. A wildcard (`*.local`, as before) took every in-cluster
+            // HTTP call from the pods, and sent their OTLP exports to the CloudWatch agent's
+            // Service (cloudwatch-agent.amazon-cloudwatch.svc.cluster.local) to the app instead.
+            hosts: [`${svc}.${props.namespace}.svc.cluster.local`],
             http: [
               {
                 match: [
