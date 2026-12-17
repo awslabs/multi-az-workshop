@@ -343,6 +343,14 @@ describe('MultiAZWorkshopStack', () => {
   });
 
   describe('integration', () => {
+    test('no template names a partition (arn:aws:): every ARN takes AWS::Partition, so it deploys in any partition', () => {
+      const dir = sharedApp.synth().directory;
+      const templates = require('fs').readdirSync(dir).filter((f: string) => f.endsWith('.template.json'));
+      expect(templates.length).toBeGreaterThan(5);
+      const offenders = templates.filter((f: string) => require('fs').readFileSync(`${dir}/${f}`, 'utf-8').includes('arn:aws:'));
+      expect(offenders).toEqual([]);
+    });
+
     test('all major components are created together', () => {
       const template = sharedTemplate;
 

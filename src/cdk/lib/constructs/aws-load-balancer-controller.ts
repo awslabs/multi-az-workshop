@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import * as cdk from 'aws-cdk-lib';
+import { Aws } from 'aws-cdk-lib';
 import * as eks_legacy from 'aws-cdk-lib/aws-eks';
 import * as eks from 'aws-cdk-lib/aws-eks-v2';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -250,7 +251,7 @@ export class AwsLoadBalancerController extends Construct {
         {
           Effect: 'Allow',
           Action: ['ec2:CreateTags'],
-          Resource: 'arn:aws:ec2:*:*:security-group/*',
+          Resource: `arn:${Aws.PARTITION}:ec2:*:*:security-group/*`,
           Condition: {
             StringEquals: {
               'ec2:CreateAction': 'CreateSecurityGroup',
@@ -263,7 +264,7 @@ export class AwsLoadBalancerController extends Construct {
         {
           Effect: 'Allow',
           Action: ['ec2:CreateTags', 'ec2:DeleteTags'],
-          Resource: 'arn:aws:ec2:*:*:security-group/*',
+          Resource: `arn:${Aws.PARTITION}:ec2:*:*:security-group/*`,
           Condition: {
             Null: {
               'aws:RequestTag/elbv2.k8s.aws/cluster': 'true',
@@ -317,9 +318,9 @@ export class AwsLoadBalancerController extends Construct {
           Effect: 'Allow',
           Action: ['elasticloadbalancing:AddTags', 'elasticloadbalancing:RemoveTags'],
           Resource: [
-            'arn:aws:elasticloadbalancing:*:*:targetgroup/*/*',
-            'arn:aws:elasticloadbalancing:*:*:loadbalancer/net/*/*',
-            'arn:aws:elasticloadbalancing:*:*:loadbalancer/app/*/*',
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:targetgroup/*/*`,
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:loadbalancer/net/*/*`,
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:loadbalancer/app/*/*`,
           ],
           Condition: {
             Null: {
@@ -332,10 +333,10 @@ export class AwsLoadBalancerController extends Construct {
           Effect: 'Allow',
           Action: ['elasticloadbalancing:AddTags', 'elasticloadbalancing:RemoveTags'],
           Resource: [
-            'arn:aws:elasticloadbalancing:*:*:listener/net/*/*/*',
-            'arn:aws:elasticloadbalancing:*:*:listener/app/*/*/*',
-            'arn:aws:elasticloadbalancing:*:*:listener-rule/net/*/*/*',
-            'arn:aws:elasticloadbalancing:*:*:listener-rule/app/*/*/*',
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:listener/net/*/*/*`,
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:listener/app/*/*/*`,
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:listener-rule/net/*/*/*`,
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:listener-rule/app/*/*/*`,
           ],
         },
         {
@@ -361,9 +362,9 @@ export class AwsLoadBalancerController extends Construct {
           Effect: 'Allow',
           Action: ['elasticloadbalancing:AddTags'],
           Resource: [
-            'arn:aws:elasticloadbalancing:*:*:targetgroup/*/*',
-            'arn:aws:elasticloadbalancing:*:*:loadbalancer/net/*/*',
-            'arn:aws:elasticloadbalancing:*:*:loadbalancer/app/*/*',
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:targetgroup/*/*`,
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:loadbalancer/net/*/*`,
+            `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:loadbalancer/app/*/*`,
           ],
           Condition: {
             StringEquals: {
@@ -380,7 +381,7 @@ export class AwsLoadBalancerController extends Construct {
             'elasticloadbalancing:RegisterTargets',
             'elasticloadbalancing:DeregisterTargets',
           ],
-          Resource: 'arn:aws:elasticloadbalancing:*:*:targetgroup/*/*',
+          Resource: `arn:${Aws.PARTITION}:elasticloadbalancing:*:*:targetgroup/*/*`,
         },
         {
           Effect: 'Allow',
