@@ -121,6 +121,9 @@ export class CreEcrImport extends Construct {
     this.ready = new cdk.CustomResource(this, 'Imports', {
       serviceToken: provider.serviceToken,
       resourceType: 'Custom::CreEcrImport',
+      // Every callback must answer CloudFormation within five minutes. The Provider framework
+      // answers each callback; its separate totalTimeout bounds the intentionally asynchronous build.
+      serviceTimeout: cdk.Duration.minutes(5),
       properties: {
         Registry: `${Aws.ACCOUNT_ID}.dkr.ecr.${Aws.REGION}.${Aws.URL_SUFFIX}`,
         // Every artifact added: the handler starts a build for the ones not in ECR yet.

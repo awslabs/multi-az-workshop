@@ -41,7 +41,10 @@ helmChart.node.addDependency(chart.ready);      // chart.uri is the oci:// repos
   changed image always gets a new tag; give `tag` only a value that changes with the image (its
   version), never `latest`.
 - **One build for all of them.** A single CodeBuild build pushes every missing artifact, one after
-  another (90 minutes at most), and every artifact's `ready` is the same resource.
+  another (90 minutes at most), and every artifact's `ready` is the same resource. The asynchronous
+  Provider has an explicit two-hour total timeout, while every CloudFormation callback has the
+  standard five-minute `ServiceTimeout`; its one-minute handlers return or raise for the framework
+  to answer rather than leaving CloudFormation waiting for an hour.
 - **Depend on `ready`.** Anything that pulls the artifact (a task definition, a Helm release) must
   depend on it, or its first pull can race the push.
 - **Deleted with the stack.** Each repository is `emptyOnDelete` and destroyed, and every log group

@@ -9,11 +9,11 @@ f3dd12b778dcadff3cfc1745d19aecd4ed87380b22c7e0933fa804989caa7605  ./core/build-o
 28c3cf37943d91e7377d0314a7fc8f632776125ee97507755f41201ac8beaaf1  ./core/partitions.ts
 51bb0bfd0566d809a9d5406e99e3ac104debf6be92798078b4efb21a78bc726a  ./core/versions.ts
 c400a6b0acb2b26e87f54f3b148237ed3e47aa9a2fc4048d5ba2b383d6598cba  ./core/workshop-studio.ts
-23247025c813a399f82a8bb4a517a581ef9f43fafb93b0c6b7caa283c5c7e764  ./ecr-import/README.md
+db5b54b9f8315d81d1d4eacd004fcf67b154fe331c053cda5d12b96590d339a4  ./ecr-import/README.md
 cab4057a9d39d8d6d904b815cd3bfee4e3dbe10b3f1f18b15c53e14382a47a67  ./ecr-import/build/buildspec.yml
 a34804ba2c8c51cae789a0129fe9d5cac181cc8a3a162fe7c70aeda3928fee65  ./ecr-import/build/import.py
-98084e011d863b34f8efe0167189a800f078342962524a671b3dc9e825ae1f2b  ./ecr-import/ecr-import.ts
+b767eaf390a94fada7b56178bce28df1dd0f2901274ae757ca62fed11845de6d  ./ecr-import/ecr-import.ts
 3e90dbc38730298c750f11ffdeee1087ce7874a87c3544dab73cfa3ee4256037  ./ecr-import/handler/index.py
 7c8b5c8755c16cb8808bf893cf52ed4f2f5b33c4301e87fdcf50aefa7b2c606c  ./ecr-import/index.ts
 eb2e18a45f8b1846f02428d4a2213aeaeea4795e52274a57929a87fe86d77560  ./index.ts
-570143f7fe45c751e11970f0e45b886e1d9adac11188506d2fcd177077073134  ./package.json
+321351bbfe9399f53483548daac1d93ebfd11526def69797748d1a1c11a1e88b  ./package.json
