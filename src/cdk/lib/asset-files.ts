@@ -46,6 +46,12 @@ export const assetFiles = {
   failingAppBundle: 'app_deploy_fail.zip',
 } as const;
 
-/** The local tags the EC2 fleet's docker-compose.yml runs (src/app/docker): the tarballs are saved with them. */
-export const APP_LOCAL_IMAGE = 'multi-az-workshop:latest';
-export const CLOUDWATCH_AGENT_LOCAL_IMAGE = 'cloudwatch-agent/cloudwatch-agent:latest';
+/**
+ * The images the EC2 fleet's docker-compose.yml runs (src/app/docker), as `multi-az-workshop:latest`
+ * and `cloudwatch-agent/cloudwatch-agent:latest`. The tarballs are saved under the fully qualified
+ * names: Docker shows a docker.io name short, so the fleet's `docker load` gives the names compose
+ * runs, whichever engine built them. Podman names an unqualified local build `localhost/<name>`,
+ * which compose doesn't find (a laptop deploy's CodeDeploy deployment failed on it, Dec 2026).
+ */
+export const APP_LOCAL_IMAGE = 'docker.io/library/multi-az-workshop:latest';
+export const CLOUDWATCH_AGENT_LOCAL_IMAGE = 'docker.io/cloudwatch-agent/cloudwatch-agent:latest';
