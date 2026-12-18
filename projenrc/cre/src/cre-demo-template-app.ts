@@ -521,6 +521,8 @@ export type CreDemoTemplateAppOptions = CreDemoTemplateAppBaseOptions & Provider
 export interface ProjectTypeExtras {
   /** Secrets its build reads (the PR build and the deploy's Build step). */
   readonly buildSecrets?: readonly string[];
+  /** Package staged assets into dist/content.zip for Workshop Studio release/publish. @default false */
+  readonly contentArchive?: boolean;
   /** A release (tag + release notes) of the commit every deploy from main that succeeded tested (`release` task). */
   readonly release?: boolean;
   /**
@@ -875,9 +877,10 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
     // set by override, never by editing tsconfig.json).
     this.tryFindObjectFile('tsconfig.json')?.addOverride('ts-node', { experimentalResolver: true });
 
-    // The `ci:build:*` entry points are GitLab's: GitHub's workflows run `projen build` (review 10c G2).
-    createBuildTasks(this, { containerImages, stackIds, ciEntryPoints: !isGithub });
-    createDeployTasks(this, stacks, deployOpts);
+    const contentArchive = typeOptions.contentArchive === true;
+    // `ci:build:*` entry points are GitLab's: GitHub's workflows run `projen build` (review 10c G2).
+    createBuildTasks(this, { containerImages, stackIds, ciEntryPoints: !isGithub, contentArchive });
+    createDeployTasks(this, stacks, { ...deployOpts, contentArchive });
 
     if (isGithub) {
 
@@ -892,6 +895,7 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
       if (mergeMode === 'workflow') addBuildMergeJob(this, options.github!);
       if (!options.disableDeploy) {
         createDeployWorkflow(this.github!, {
+          contentArchive,
           preBuildSteps: githubPreBuildSteps(options),
           buildSecrets,
           release: typeOptions.release,
@@ -913,6 +917,7 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
       }
     } else {
       createGitlabWorkflow(this, {
+        contentArchive,
         containerImages,
         credentialsRegion: IAM_CONTROL_PLANE_REGION[options.partition ?? 'aws'],
         jobs,

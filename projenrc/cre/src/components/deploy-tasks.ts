@@ -23,6 +23,8 @@ export interface DeployTaskOptions {
    * regions of the stacks that use each image) and folds it into `deploy:upload`. Both providers.
    */
   readonly containerImages?: boolean;
+  /** Consume Workshop Studio's dist/content.zip instead of ordinary assets/. @default false */
+  readonly contentArchive?: boolean;
   /** Delete old deploy prefixes after a successful deploy (keeps current + 2). @default true */
   readonly pruneAssets?: boolean;
 }
@@ -42,14 +44,19 @@ export function createDeployTasks(
   // down from `deploy`: projen forwards a spawn step's env one hop and this chain is two (deploy →
   // deploy:upload → deploy:s3), so a threaded region published everything to the ambient region's
   // bucket in three demos; test/deploy-tasks.test.ts EXECUTES this tree to keep it fixed.
+  const assetSource = opts.contentArchive ? 'dist/content' : 'assets';
   const deployS3 = project.addTask('deploy:s3', {
-    description: "Internal CI job step (use npx projen deploy): Make every listed region's assets bucket if missing, and sync dist/content.zip's contents to it.",
+    description: opts.contentArchive
+      ? 'Internal CI job step (use npx projen deploy): Unpack Workshop Studio content.zip and publish its S3 assets.'
+      : 'Internal CI job step (use npx projen deploy): Publish staged CloudFormation and file assets directly from assets/.',
     requiredEnv: ['ASSETS_PREFIX', 'PROJECT_NAME'],
     // No stacks (a fresh scaffold): no region, so nothing to make or upload.
     steps: regions.length === 0 ? [{ say: 'No stacks in the app yet: nothing to upload.' }] : [
-      { say: 'Unpacking dist/content.zip...' },
-      { exec: 'rm -rf dist/content && mkdir -p dist/content && unzip -q dist/content.zip -d dist/content' },
-      { exec: `python3 ${CRE_SCRIPTS}/build/assets.py upload --regions "${regionList}"` },
+      ...(opts.contentArchive ? [
+        { say: 'Unpacking Workshop Studio dist/content.zip...' },
+        { exec: 'rm -rf dist/content && mkdir -p dist/content && unzip -q dist/content.zip -d dist/content' },
+      ] : []),
+      { exec: `python3 ${CRE_SCRIPTS}/build/assets.py upload --source ${assetSource} --regions "${regionList}"` },
     ],
   });
 
@@ -64,7 +71,7 @@ export function createDeployTasks(
     const stackRegions = stacks.map((s) => `${s.id}=${s.region}`).join(' ');
     const deployDocker = project.addTask('deploy:docker', {
       description: 'Internal CI job step (use npx projen deploy): Push pre-built image tarballs to ECR via crane, in the regions of the stacks that use them.',
-      steps: [{ exec: `python3 ${CRE_SCRIPTS}/build/deploy-docker.py --stack-regions "${stackRegions}"` }],
+      steps: [{ exec: `python3 ${CRE_SCRIPTS}/build/deploy-docker.py --content ${assetSource} --stack-regions "${stackRegions}"` }],
     });
     deployUpload.spawn(deployDocker);
   }

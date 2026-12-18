@@ -63,6 +63,7 @@ export interface DeployWorkflowOptions {
   readonly credentialsRegion: string;
   /** The project's partition: ECR Public (the build's login) exists only in `aws`. @default 'aws' */
   readonly partition?: string;
+  readonly contentArchive?: boolean;
   readonly containerImages?: boolean;
   /** Steps before the build job's build: the same ones the PR build runs (QEMU, pytest, the project's buildSetup). */
   readonly preBuildSteps?: JobStep[];
@@ -196,7 +197,7 @@ export function createDeployWorkflow(github: GitHub, opts: DeployWorkflowOptions
       {
         name: 'Upload content artifact',
         uses: ACTIONS.uploadArtifact,
-        with: { 'name': CONTENT_ARTIFACT, 'path': 'dist/content.zip', 'retention-days': retentionDays, 'if-no-files-found': 'error' },
+        with: { 'name': CONTENT_ARTIFACT, 'path': opts.contentArchive ? 'dist/content.zip' : 'assets', 'retention-days': retentionDays, 'if-no-files-found': 'error' },
       },
     ],
   });
@@ -333,7 +334,7 @@ function addDeployJobs(workflow: GithubWorkflow, opts: DeployWorkflowOptions, se
     : [];
   job(UPLOAD_JOB.github, [BUILD_JOB], [
     ...setup,
-    { name: 'Download content artifact', uses: ACTIONS.downloadArtifact, with: { name: CONTENT_ARTIFACT, path: 'dist' } },
+    { name: 'Download staged assets', uses: ACTIONS.downloadArtifact, with: { name: CONTENT_ARTIFACT, path: opts.contentArchive ? 'dist' : 'assets' } },
     credentials(opts.credentialsRegion),
     ...craneSteps,
     {

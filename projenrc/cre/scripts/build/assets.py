@@ -157,6 +157,9 @@ def ensure_bucket(project, region, dns_role, role_arn, say):
 
 def upload(a, say):
     project, prefix = os.environ.get("PROJECT_NAME", ""), os.environ.get("ASSETS_PREFIX", "")
+    source = getattr(a, "source", None)
+    if not isinstance(source, (str, bytes, os.PathLike)):
+        source = os.path.join("dist", "content")
     if not project or not prefix:
         raise Fail("PROJECT_NAME and ASSETS_PREFIX must be set")
     regions = a.regions.split()
@@ -165,9 +168,9 @@ def upload(a, say):
         ensure_bucket(project, r, os.environ.get("DNS_ROLE_ARN"), os.environ.get("CFN_EXECUTION_ROLE_ARN", ""), say)
     for r in regions:
         b = bucket_name(project, acct, r)
-        say(f"Syncing dist/content/ → s3://{b}/{prefix}")
-        # --region explicit: no auto-discovery HEAD call, which a scoped policy needn't allow.
-        cmd = ["aws", "s3", "sync", "--no-progress", "--region", r, "--exclude", "containers/*", "dist/content", f"s3://{b}/{prefix}"]
+        say(f"Syncing {source}/ → s3://{b}/{prefix}")
+        # Container tarballs go only to ECR; never upload them to S3.
+        cmd = ["aws", "s3", "sync", "--no-progress", "--region", r, "--exclude", "containers/*", source, f"s3://{b}/{prefix}"]
         p = subprocess.run(cmd, stdin=subprocess.DEVNULL, env=awscli.cli_env())
         if p.returncode < 0:
             # The CLI itself killed by a signal (Alpine's aws-cli 2.34.63 segfaulted once mid-sync,
@@ -182,8 +185,9 @@ def upload(a, say):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="assets.py")
     sub = ap.add_subparsers(dest="mode", required=True)
-    u = sub.add_parser("upload", help="make every region's bucket if missing, then sync dist/content to it")
+    u = sub.add_parser("upload", help="make every region's bucket if missing, then sync staged assets to it")
     u.add_argument("--regions", required=True, help="space-separated")
+    u.add_argument("--source", default="assets", help="staged asset directory (ordinary projects: assets; Workshop Studio: dist/content)")
     b = sub.add_parser("bucket", help="print a region's bucket name, for this account")
     b.add_argument("--region", required=True)
     a = ap.parse_args(argv)

@@ -208,20 +208,20 @@
     },
     "deploy:s3": {
       "name": "deploy:s3",
-      "description": "Internal CI job step (use npx projen deploy): Make every listed region's assets bucket if missing, and sync dist/content.zip's contents to it.",
+      "description": "Internal CI job step (use npx projen deploy): Unpack Workshop Studio content.zip and publish its S3 assets.",
       "requiredEnv": [
         "ASSETS_PREFIX",
         "PROJECT_NAME"
       ],
       "steps": [
         {
-          "say": "Unpacking dist/content.zip..."
+          "say": "Unpacking Workshop Studio dist/content.zip..."
         },
         {
           "exec": "rm -rf dist/content && mkdir -p dist/content && unzip -q dist/content.zip -d dist/content"
         },
         {
-          "exec": "python3 projenrc/cre/scripts/build/assets.py upload --regions \"us-east-2\""
+          "exec": "python3 projenrc/cre/scripts/build/assets.py upload --source dist/content --regions \"us-east-2\""
         }
       ]
     },
@@ -344,7 +344,7 @@
     },
     "package": {
       "name": "package",
-      "description": "Stage CFN assets and zip into dist/content.zip",
+      "description": "Stage CFN assets and build Workshop Studio content.zip",
       "steps": [
         {
           "spawn": "package:assets"
@@ -371,7 +371,7 @@
     },
     "package:content": {
       "name": "package:content",
-      "description": "Build dist/content.zip — the artifact the deploy stage consumes",
+      "description": "Build dist/content.zip for Workshop Studio release and publish",
       "steps": [
         {
           "exec": "rm -f dist/content.zip"

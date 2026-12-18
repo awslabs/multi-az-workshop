@@ -47,6 +47,8 @@ export interface BuildTaskOptions {
    * assets go into dist/content.zip; taken from the same plan the deploy uses, so the two can't disagree.
    */
   readonly stackIds: string[];
+  /** Only Workshop Studio release/publish packages assets into dist/content.zip. @default false */
+  readonly contentArchive?: boolean;
   /** Add the `ci:build:*` entry points GitLab's build jobs call. GitHub's workflows run `projen build`. */
   readonly ciEntryPoints?: boolean;
 }
@@ -83,8 +85,8 @@ export function createBuildTasks(
     steps: opts.stackIds.map((id) => ({ exec: `python3 ${CRE_SCRIPTS}/build/package.py ${id} .` })),
   });
 
-  const packageContent = project.addTask('package:content', {
-    description: 'Build dist/content.zip — the artifact the deploy stage consumes',
+  const packageContent = opts.contentArchive ? project.addTask('package:content', {
+    description: 'Build dist/content.zip for Workshop Studio release and publish',
     steps: [
       { exec: 'rm -f dist/content.zip' },
       // An app with no stacks stages nothing, and zip refuses an empty tree ("Nothing to do!"):
@@ -96,7 +98,7 @@ export function createBuildTasks(
         shell: ['bash', '-c'],
       },
     ],
-  });
+  }) : undefined;
 
   // projen's synth:silent is `cdk synth -q`, which exits 1 for an app with no stacks. A fresh
   // scaffold has none on purpose, so synth through synth.py, which accepts exactly that case.
@@ -133,8 +135,11 @@ export function createBuildTasks(
     // `yarn package:content` directly) so all build-stage CI entry points share
     // the namespace and the provider workflow's job→task mapping stays trivial.
     project.addTask('ci:build:package', {
-      description: 'CI: zip assets/ into dist/content.zip (provider package-job entry point)',
-      steps: [...(opts.containerImages ? [{ spawn: 'build:image-tags' }] : []), { spawn: 'package:content' }],
+      description: opts.contentArchive ? 'CI: zip assets/ into dist/content.zip for Workshop Studio' : 'CI: finalize staged assets without an archive',
+      steps: [
+        ...(opts.containerImages ? [{ spawn: 'build:image-tags' }] : []),
+        ...(packageContent ? [{ spawn: 'package:content' }] : []),
+      ],
     });
   }
 
@@ -238,14 +243,11 @@ export function createBuildTasks(
   project.compileTask.exec('tsc --noEmit');
 
 
-  // package: stage CFN assets, then zip the whole assets/ tree. Gotcha 8 —
-  // reset() before re-authoring the native `package` task so we replace projen's
-  // default rather than appending to it. package:assets runs here (not earlier)
-  // because rewriting templates for the ${AssetsBucket*} params is a packaging
-  // concern, not a compile concern.
+  // package: stage CFN/file assets directly. Workshop Studio additionally creates content.zip for
+  // release/publish; ordinary projects deploy from assets/ and never create the archive.
   project.packageTask.reset();
-  project.packageTask.description = 'Stage CFN assets and zip into dist/content.zip';
+  project.packageTask.description = opts.contentArchive ? 'Stage CFN assets and build Workshop Studio content.zip' : 'Stage CFN and file assets';
   project.packageTask.spawn(packageAssets);
   if (opts.containerImages) project.packageTask.spawn(project.tasks.tryFind('build:image-tags')!);
-  project.packageTask.spawn(packageContent);
+  if (packageContent) project.packageTask.spawn(packageContent);
 }

@@ -215,6 +215,7 @@ export function createGitlabWorkflow(
   project: awscdk.AwsCdkTypeScriptApp,
   opts: {
     credentialsRegion: string;
+    contentArchive?: boolean;
     containerImages?: boolean;
     jobs: readonly StackJob[];
     defaults: JobDefaults;
@@ -349,9 +350,7 @@ export function createGitlabWorkflow(
     };
   }
 
-  // Zip the staged assets/ tree into dist/content.zip — the single artifact the deploy
-  // stage consumes. needs[] is conditional so the no-load-gen package job does NOT wait
-  // on (non-existent) container jobs.
+  // Workshop Studio publishes content.zip; ordinary projects pass the staged assets/ tree directly.
   buildJobs['build:package'] = {
     stage: 'build',
     needs: opts.containerImages
@@ -359,7 +358,7 @@ export function createGitlabWorkflow(
       : ['build:cdk'],
     rules: buildRules,
     script: ['yarn ci:build:package'],
-    artifacts: artifacts(['dist/content.zip']),
+    artifacts: artifacts([opts.contentArchive ? 'dist/content.zip' : 'assets/']),
   };
 
   // ---- deploy jobs -----------------------------------------------------------
