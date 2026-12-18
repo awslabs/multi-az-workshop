@@ -29,8 +29,8 @@ is looked for in this account first (an optional role left empty deploys it here
 --dns-profile, in the DNS account, matched the same way (its AssetsBucketName is this account's
 bucket); without --dns-profile it is reported and never deleted. Orphans are judged in this account.
 
-What setup and the deploy bootstrapped stays: the assets buckets (CreAssets-<project>, made by the
-deploy), the setup roles (CreSetup-<project>, CreSetupDns-<project>) and the account's shared ones.
+What setup and the deploy bootstrapped stays: the assets buckets (cre-assets-<project>, made by the
+deploy), the setup roles (cre-setup-<project>, cre-setup-dns-<project>) and the account's shared ones.
 `npx projen unbootstrap` removes those. Resources a stack retains on delete (a bucket with
 RemovalPolicy RETAIN) stay.
 

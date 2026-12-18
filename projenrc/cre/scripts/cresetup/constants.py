@@ -21,34 +21,34 @@ IAM_CONTROL_PLANE = {"aws": "us-east-1", "aws-us-gov": "us-gov-west-1", "aws-cn"
 DNS_CONTROL_PLANE = {"aws": "us-east-1", "aws-us-gov": "us-gov-west-1", "aws-cn": "cn-northwest-1", "aws-eusc": "eusc-de-east-1"}
 
 # setup-cdk/lib/names.ts
-EXEC_ROLE = "CreCfnExecution"
+EXEC_ROLE = "cre-cfn-execution"
 GITHUB_OIDC_HOST = "token.actions.githubusercontent.com"
 TAG_MANAGED, MANAGED_BY = "cre:managed-by", "cre-setup"
 
 
 def runner_role(provider, project):
-    return f"{'GitLabRunner' if provider == 'gitlab' else 'GitHubRunner'}-{project}"
+    return f"{'gitlab-runner' if provider == 'gitlab' else 'github-runner'}-{project}"
 
 
 def iam_stack(project):
-    return f"CreSetup-{project}"
+    return f"cre-setup-{project}"
 
 
 def dns_stack(project):
-    return f"CreSetupDns-{project}"
+    return f"cre-setup-dns-{project}"
 
 
 def dns_deploy_role(project):
-    return f"CreDnsDeploy-{project}"
+    return f"cre-dns-deploy-{project}"
 
 
 def versions_role(project):
     """The daily upgrade's read-only role (setup-cdk names.ts versionsRole), in the setup stack."""
-    return f"CreVersions-{project}"
+    return f"cre-versions-{project}"
 
 
 def assets_stack(project):
-    return f"CreAssets-{project}"
+    return f"cre-assets-{project}"
 
 
 # How the AWS CLI says the credentials lapsed or are gone, by key, SSO or credential_process: the

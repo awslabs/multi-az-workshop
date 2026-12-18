@@ -11,8 +11,8 @@ account can own the name), B the project name, or for a long one its first 23 ch
 its SHA-256 (setup-cdk/lib/names.ts, the same rule; a test keeps them equal). The account is the
 one the credentials are for, so nothing about it is stored anywhere.
 
-Each bucket is a CloudFormation stack, `CreAssets-<project>` in its region (capitalised, so neither
-a stack of the project's own nor another project's `<name>-*` can take the name), deployed as
+Each bucket is a CloudFormation stack, `cre-assets-<project>` in its region (the runner may manage
+it by name: its own stacks are `<project>` and `<project>-*`), deployed as
 CFN_EXECUTION_ROLE_ARN. Its template is small and passed inline: no bucket is needed to make one.
 `npx projen teardown` leaves it (the buckets hold the deploys' templates); `npx projen unbootstrap`
 empties and deletes it. A stack that is there with this template and these
@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import crelib  # noqa: E402,F401  (puts cresetup/ on the path: the aws CLI runner and the stack state)
 import aws as awscli  # noqa: E402
 import cfn  # noqa: E402
-from constants import assets_stack as stack_name  # noqa: E402,F401  (CreAssets-<project>: one copy)
+from constants import assets_stack as stack_name  # noqa: E402,F401  (cre-assets-<project>: one copy)
 
 PROJECT = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$")
 S3_RESERVED_PREFIXES = ("xn--", "sthree-", "amzn-s3-demo-")   # cresetup/project_name.py, names.ts (a test keeps them equal)
