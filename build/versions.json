@@ -45,29 +45,29 @@
   "EC2_AMI_ARM64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
-    "version": "al2023-ami-2023.12.20261215.0-kernel-6.18-arm64",
+    "version": "al2023-ami-2023.12.20261217.0-kernel-6.18-arm64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-08d095d3ced60406f",
-      "ap-southeast-2": "ami-0a738b78948e7599e",
-      "eu-west-1": "ami-04f154526498793da",
-      "us-east-1": "ami-035f6f1bb065869cb",
-      "us-east-2": "ami-0c0c2a77e03a4ecef",
-      "us-west-2": "ami-04e1b79490ab9d4dd"
+      "ap-southeast-1": "ami-0ec5d63f984c2912d",
+      "ap-southeast-2": "ami-01019c50217f6315f",
+      "eu-west-1": "ami-05e27d02559438e49",
+      "us-east-1": "ami-0b9649a2b81396507",
+      "us-east-2": "ami-0eda7c6097d306963",
+      "us-west-2": "ami-05f011646184cb160"
     }
   },
   "EC2_AMI_X86_64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64",
-    "version": "al2023-ami-2023.12.20261215.0-kernel-6.18-x86_64",
+    "version": "al2023-ami-2023.12.20261217.0-kernel-6.18-x86_64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-04ac4f4fe22d6bce4",
-      "ap-southeast-2": "ami-038d9ed45b4acbc36",
-      "eu-west-1": "ami-04e29ceb8f0a9c307",
-      "us-east-1": "ami-0b371e9137cb26847",
-      "us-east-2": "ami-0bb3490d9a4868f22",
-      "us-west-2": "ami-0d8b9c31ac1c908f3"
+      "ap-southeast-1": "ami-0ad23b07af7201b9b",
+      "ap-southeast-2": "ami-069054ceeb53c5ed0",
+      "eu-west-1": "ami-028c6e644f5b5600e",
+      "us-east-1": "ami-00f520ee0512d18fc",
+      "us-east-2": "ami-0fce7fa5f358da555",
+      "us-west-2": "ami-0ce32a2be76e12a33"
     }
   },
   "KUBECTL": {
@@ -86,7 +86,7 @@
     "kind": "helm-chart",
     "repo": "https://blob.istio.io/istio-release/charts",
     "chart": "istiod",
-    "version": "1.32.1",
+    "version": "1.32.2",
     "update": "minor",
     "note": "charts and the install-cni, proxyv2 and pilot images (<version>-distroless) share this version. Charts moved to blob.istio.io from 1.31 (istio-release.storage.googleapis.com stops at 1.30)"
   },
