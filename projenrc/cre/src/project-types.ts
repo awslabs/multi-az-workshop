@@ -128,6 +128,7 @@ export class CreWorkshopStudio extends CreDemoTemplateApp {
     super(options, STANDARD_LAYOUT, 'workshop-studio.md', ['workshop-content.md'], [],
       {
         buildSecrets: BUILD_TOOL_SECRETS,
+        contentArchive: true,
         release: true,
         nonDeployPaths: WORKSHOP_NON_DEPLOY_PATHS,
         releasePaths: WORKSHOP_RELEASE_PATHS,
