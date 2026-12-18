@@ -16,7 +16,7 @@ describe('the image names the EC2 fleet loads', () => {
     for (const ref of [APP_LOCAL_IMAGE, CLOUDWATCH_AGENT_LOCAL_IMAGE]) expect(ref).toMatch(/^docker\.io\//);
   });
 
-  test("load as the names docker-compose.yml runs", () => {
+  test('load as the names docker-compose.yml runs', () => {
     expect(composeImages).toEqual([dockerShort(APP_LOCAL_IMAGE), dockerShort(CLOUDWATCH_AGENT_LOCAL_IMAGE)]);
   });
 });
