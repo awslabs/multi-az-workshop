@@ -53,6 +53,28 @@ class CreSynthesizer extends cdk.DefaultStackSynthesizer {
 
 const REGION = REGION_NAME;
 const ROLE_VARIABLE = /^\$[A-Z_][A-Z0-9_]*\??$/;
+const ASSET_PARAMETERS = [
+  ['AssetsBucketName', 'S3 bucket holding the synthesized templates and asset objects.'],
+  ['AssetsBucketPrefix', 'Key prefix inside AssetsBucketName (trailing slash required).'],
+] as const;
+
+function assetParameter(stack: cdk.Stack, name: string, description: string): cdk.CfnParameter {
+  const existing = stack.node.findAll().find((child): child is cdk.CfnParameter => child instanceof cdk.CfnParameter
+    && cdk.Stack.of(child) === stack && stack.resolve(child.logicalId) === name);
+  return existing ?? new cdk.CfnParameter(stack, name, { type: 'String', description });
+}
+
+/** Declare the asset parameters in every nested template and pass the immediate parent's values. */
+function prepareNestedAssetParameters(stack: CreStack): void {
+  for (const nested of stack.node.findAll().filter((child): child is cdk.NestedStack => cdk.NestedStack.isNestedStack(child))) {
+    const parent = cdk.Stack.of(nested.node.scope as Construct);
+    for (const [name, description] of ASSET_PARAMETERS) {
+      const parentParameter = assetParameter(parent, name, description);
+      assetParameter(nested, name, description);
+      nested.setParameter(name, parentParameter.valueAsString);
+    }
+  }
+}
 
 /**
  * Stack props a CRE stack accepts: how the pipeline deploys it, plus CDK's stack props without
@@ -154,14 +176,8 @@ export class CreStack extends cdk.Stack {
     this.assumeRole = assumeRole;
     this.executionRole = executionRole;
     for (const d of dependsOn ?? []) this.deployAfter.add(d);
-    this.assetsBucketName = new cdk.CfnParameter(this, 'AssetsBucketName', {
-      type: 'String',
-      description: 'S3 bucket holding the synthesized templates and asset objects.',
-    });
-    this.assetsBucketPrefix = new cdk.CfnParameter(this, 'AssetsBucketPrefix', {
-      type: 'String',
-      description: 'Key prefix inside AssetsBucketName (trailing slash required).',
-    });
+    this.assetsBucketName = assetParameter(this, ...ASSET_PARAMETERS[0]);
+    this.assetsBucketPrefix = assetParameter(this, ...ASSET_PARAMETERS[1]);
     // Every deploy passes both. Stated as a Rule, which also references them in a stack with no file
     // asset: newer aws-cdk-lib warns on every build for a parameter nothing references (W2001).
     new cdk.CfnRule(this, 'AssetsLocation', {
@@ -338,6 +354,9 @@ export class CreApp extends cdk.App {
   }
 
   public override synth(options?: cdk.StageSynthesisOptions): cxapi.CloudAssembly {
+    // CDK 2.279 validates Fn::Sub references before package.py runs. Nested templates therefore
+    // need the same asset parameters and parent pass-through before synthesis begins.
+    for (const stack of this.creStacks) prepareNestedAssetParameters(stack);
     const assembly = super.synth(options);
     fs.writeFileSync(path.join(assembly.directory, CRE_PLAN_FILE), `${JSON.stringify({ stacks: this.plan() }, null, 2)}\n`);
     return assembly;

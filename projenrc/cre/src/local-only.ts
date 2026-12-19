@@ -7,22 +7,21 @@ import type { Project } from 'projen';
 /**
  * What a project never commits: everything only a laptop needs that cre-demo-template supplies. It
  * is copied from the template clone (update-template, and `npx projen` on a fresh clone) and
- * gitignored, so a repository holds only what its CI runs, and nothing the template already has
- * (the steering, agent docs and skills, setup, the git tasks) is stored twice or published.
+ * gitignored, so a repository holds the generated build/deploy workflow implementation but not
+ * machine-only setup, steering, agent docs, skills or git-provider helpers.
  *
- * The package's scripts are local-only unless the project's own CI runs them: CI_SCRIPTS lists every
- * script some project's CI runs, ciScriptsFor() the ones this project's does, and a jest test
- * (test/local-only.test.ts) works out from the generated workflows and tasks what each shape's CI
- * runs and fails when they differ, so a script CI starts to need is never left out, and nothing a
- * project's CI doesn't run is committed.
+ * WORKFLOW_SCRIPTS is the union of scripts used by generated local and CI workflows.
+ * workflowScriptsFor() selects the project's shape, and a test derives the required closure from
+ * generated CI plus the local deploy leaves. `disableDeploy` is deliberately absent: it suppresses
+ * a CI workflow file and changes no task or packaged implementation.
  */
 
-/** Under projenrc/cre/scripts/: what the generated CI runs (its tasks' scripts and their imports). */
-export const CI_SCRIPTS: readonly string[] = [
+/** Under projenrc/cre/scripts/: the generated build/deploy workflow implementation. */
+export const WORKFLOW_SCRIPTS: readonly string[] = [
   'build/advisories.py', 'build/assets.py', 'build/build-docker.py', 'build/check-generated.py', 'build/check-stack-plan.py',
-  'build/check-stack-wiring.py', 'build/container-plan.py', 'build/deploy-docker.py', 'build/deploy-stack.py',
+  'build/check-stack-wiring.py', 'build/container-plan.py', 'build/deploy.py', 'build/deploy-docker.py', 'build/deploy-stack.py',
   'build/image-tags.py', 'build/kaniko-build.sh', 'build/package.py', 'build/prune-assets.py', 'build/stacks.py',
-  'build/publish.py', 'build/release.py', 'build/synth.py', 'build/versions.py', 'build/workshop.py',
+  'build/facilitator_guide.py', 'build/publish.py', 'build/release.py', 'build/synth.py', 'build/versions.py', 'build/workshop.py',
   'cresetup/aws.py', 'cresetup/cfn.py', 'cresetup/constants.py', 'cresetup/git_state.py', 'cresetup/parallel.py',
   'cresetup/proc.py', 'cresetup/result.py', 'cresetup/stack_plan.py',
   'failure-scenario/clean-purity-scan.py', 'failure-scenario/ground-truth-check.py',
@@ -31,11 +30,11 @@ export const CI_SCRIPTS: readonly string[] = [
   'template/verify-constructs.py',
 ];
 
-/** What decides which of CI_SCRIPTS a project's own CI runs. */
-export interface CiShape {
+/** Options that change which generated workflow tasks exist. */
+export interface WorkflowShape {
   readonly github: boolean;
   readonly containerImages: boolean;
-  readonly disableDeploy: boolean;
+  readonly pruneAssets: boolean;
   /** CreWorkshopStudio: releases and publish. */
   readonly workshop: boolean;
   /** CreFailureScenario: its clean-purity and ground-truth checks. */
@@ -43,24 +42,18 @@ export interface CiShape {
 }
 
 /**
- * The CI_SCRIPTS this project's CI runs: a project commits only those, not every project type's
- * (review 2026-11 G2). test/local-only.test.ts works the set out from the generated CI for every
- * shape and fails when this differs.
+ * The workflow scripts this project commits. Provider/type/options may remove tasks, but CI-only
+ * switches do not: local and CI execute the same packaged implementation.
  */
-export function ciScriptsFor(shape: CiShape): string[] {
+export function workflowScriptsFor(shape: WorkflowShape): string[] {
   const drop = new Set<string>();
   const images = ['build/container-plan.py', 'build/deploy-docker.py', 'build/image-tags.py'];
   if (!shape.containerImages) [...images, 'build/build-docker.py', 'build/kaniko-build.sh'].forEach((x) => drop.add(x));
-  else drop.add(shape.github ? 'build/kaniko-build.sh' : 'build/build-docker.py'); // the provider's image build
-  if (!shape.workshop) ['build/publish.py', 'build/release.py', 'build/workshop.py'].forEach((x) => drop.add(x));
+  else if (shape.github) drop.add('build/kaniko-build.sh'); // GitLab CI uses kaniko; laptops still use build-docker.py
+  if (!shape.pruneAssets) drop.add('build/prune-assets.py');
+  if (!shape.workshop) ['build/facilitator_guide.py', 'build/publish.py', 'build/release.py', 'build/workshop.py'].forEach((x) => drop.add(x));
   if (!shape.failureScenario) ['failure-scenario/clean-purity-scan.py', 'failure-scenario/ground-truth-check.py'].forEach((x) => drop.add(x));
-  if (shape.disableDeploy) {
-    ['build/assets.py', 'build/deploy-docker.py', 'build/deploy-stack.py', 'build/prune-assets.py', 'build/stacks.py', 'build/release.py', 'cresetup/cfn.py']
-      .forEach((x) => drop.add(x));
-    // GitHub checks the generated files in the deploy's build (the PR build regenerates them itself).
-    if (shape.github) drop.add('build/check-generated.py');
-  }
-  return CI_SCRIPTS.filter((x) => !drop.has(x));
+  return WORKFLOW_SCRIPTS.filter((x) => !drop.has(x));
 }
 
 /**
@@ -76,7 +69,7 @@ export function vendedSkills(): string[] {
 }
 
 /** The project's .gitignore lines for what is local-only, in order (a `!` line re-includes). */
-export function localOnlyIgnores(shape: CiShape): string[] {
+export function localOnlyIgnores(shape: WorkflowShape): string[] {
   return [
     // The agent docs, steering and skills: the template's, linked locally.
     '/AGENTS.md',
@@ -87,11 +80,11 @@ export function localOnlyIgnores(shape: CiShape): string[] {
     // Claude Code's links to the steering (src/components/steering.ts): its one home is .kiro/steering.
     '/.claude/rules/',
     '/.claude/commands/',
-    // The package's local-only parts: the setup app, and every script CI doesn't run.
+    // The package's machine-only parts: setup and scripts no generated workflow task uses.
     '/projenrc/cre/setup-cdk/',
     '/projenrc/cre/scripts/**',
     '!/projenrc/cre/scripts/**/',
-    ...[...ciScriptsFor(shape), ...BOOTSTRAP_SCRIPTS].map((s) => `!/projenrc/cre/scripts/${s}`),
+    ...[...workflowScriptsFor(shape), ...BOOTSTRAP_SCRIPTS].map((s) => `!/projenrc/cre/scripts/${s}`),
   ];
 }
 

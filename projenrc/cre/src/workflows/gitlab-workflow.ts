@@ -240,7 +240,7 @@ export function createGitlabWorkflow(
   // applied), tagged by its packages (build:image-tags) and deployed, so ECS redeploys only an image
   // whose packages changed. No MR: nothing is committed, and the image build is the check. Otherwise
   // a scheduled pipeline neither builds nor deploys.
-  const patch = Boolean(opts.containerImages && !opts.disableDeploy);
+  const patch = Boolean(opts.containerImages);
   const buildRules: gitlab.IncludeRule[] = [
     { if: '$CI_PIPELINE_SOURCE == "merge_request_event"' },
     { if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"' },
@@ -417,7 +417,7 @@ export function createGitlabWorkflow(
       },
     }, j.credentials);
   }
-  if (opts.pruneAssets !== false) {
+  if (opts.pruneAssets === true) {
     deployJobs[PRUNE_JOB.gitlab] = deployJob(PRUNE_JOB.gitlab, {
       // After every stack job, and after the upload: with no stacks, `needs: []` would mean "start
       // at once", in parallel with the upload.
@@ -484,7 +484,7 @@ export function createGitlabWorkflow(
     // stack job and the prune succeeded: a failed deploy stays up to be diagnosed.
     deployJobs[TEARDOWN_JOB] = deployJob(TEARDOWN_JOB, {
       rules: [{ if: onMain, variables: teardown }],
-      needs: [UPLOAD_JOB.gitlab, ...opts.jobs.map((j) => j.gitlabJob), ...(opts.pruneAssets !== false ? [PRUNE_JOB.gitlab] : [])]
+      needs: [UPLOAD_JOB.gitlab, ...opts.jobs.map((j) => j.gitlabJob), ...(opts.pruneAssets === true ? [PRUNE_JOB.gitlab] : [])]
         .map((job) => ({ job, artifacts: false })),
       script: ['npx projen teardown'],
     });

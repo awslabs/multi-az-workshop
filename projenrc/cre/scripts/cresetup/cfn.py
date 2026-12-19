@@ -1,5 +1,5 @@
 """A CloudFormation stack's state, read and changed: the one copy for setup (account.py,
-unbootstrap.py) and the build scripts (deploy-stack.py, assets.py, stacks.py, deploy-local.py).
+unbootstrap.py) and the build scripts (deploy-stack.py, assets.py, stacks.py, deploy.py).
 
 Every function takes `call`: call(*args, region=None) -> (exit code, stdout, stderr), the aws CLI
 with JSON output: aws.Aws(...).call (its Reply is that tuple), or a test's fake.

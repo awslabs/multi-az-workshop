@@ -185,24 +185,11 @@
     },
     "deploy": {
       "name": "deploy",
-      "description": "Run the deploy pipeline locally (builds first): deploy:upload, deploy:stack per stack in order, deploy:prune. [--stack id] [--no-build] [--profile p] [--dns-profile p]",
+      "description": "Build, upload every asset, deploy the complete stack graph concurrently, then run opt-in pruning. [--no-build] [--profile p] [--dns-profile p]",
       "steps": [
         {
-          "exec": "python3 projenrc/cre/scripts/build/deploy-local.py \"$@\"",
+          "exec": "python3 projenrc/cre/scripts/build/deploy.py \"$@\"",
           "receiveArgs": true
-        }
-      ]
-    },
-    "deploy:prune": {
-      "name": "deploy:prune",
-      "description": "Internal CI job step (use npx projen deploy): Remove old deploy prefixes from every region bucket (keeps current + 2).",
-      "requiredEnv": [
-        "ASSETS_PREFIX",
-        "PROJECT_NAME"
-      ],
-      "steps": [
-        {
-          "exec": "PRUNE_REGIONS=\"us-east-2\" python3 projenrc/cre/scripts/build/prune-assets.py"
         }
       ]
     },

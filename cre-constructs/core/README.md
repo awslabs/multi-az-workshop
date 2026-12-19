@@ -12,7 +12,9 @@ the synth on a top-level stack that isn't a `CreStack`, a stack with no resource
 one, and with no CDK metadata outputs alone leave it empty), or a parameter without a default or a source.
 `CreStack` is the base of every top-level stack: its deploy `region` (required), `dependsOn`,
 `assumeRole` and `executionRole`; the asset-bucket synthesizer and parameters; named by its id; no
-`env` (refused). Its container images go to the project's own ECR repository `cre/<project>`
+`env` (refused). Before synthesis, `CreApp` declares `AssetsBucketName` and
+`AssetsBucketPrefix` in every nested stack and passes the immediate parent's values, so CDK's
+CloudFormation validation sees valid `Fn::Sub` references before packaging runs. Its container images go to the project's own ECR repository `cre/<project>`
 (`creImageRepository()`), never CDK's shared bootstrap repository, because the project's runner role
 may push only there; the name comes from the cdk.json context `cre:projectName` (projen writes it),
 and without it a stack with a container image fails the synth. `CreCfnParameter` is every parameter the pipeline passes: `from` another stack's

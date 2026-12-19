@@ -432,12 +432,11 @@ export interface CreDemoTemplateAppBaseOptions {
    * caller env overrides it). @default the aws-cre bindle
    */
   readonly bindleId?: string;
-  /** Delete old deploy prefixes after each successful deploy (keeps current + 2). @default true */
+  /** Delete old deploy prefixes after each successful deploy (keeps current + 2). Opt-in. @default false */
   readonly pruneAssets?: boolean;
   /**
-   * Generate no CI deploy: no GitHub `deploy` workflow, no GitLab deploy jobs. For a project whose
-   * stacks were torn down on purpose, so a merge (or any later scheduled run) never recreates
-   * them. The MR/PR build still runs, and `npx projen deploy` still deploys from a laptop.
+   * Generate no CI deploy workflow file. It changes no Projen task, packaged script, or local behavior.
+   * For a project whose stacks were torn down on purpose, so CI never recreates them after a merge.
    * @default false
    */
   readonly disableDeploy?: boolean;
@@ -742,7 +741,7 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
       gitignore: [...BASE_GITIGNORE, ...localOnlyIgnores({
         github: isGithub,
         containerImages: options.containerImages ?? false,
-        disableDeploy: options.disableDeploy ?? false,
+        pruneAssets: options.pruneAssets === true,
         workshop: typeOptions.release ?? false,
         failureScenario: typeSteering === 'failure-scenario.md',
       }), ...(options.additionalGitignore ?? [])],
@@ -869,9 +868,6 @@ export abstract class CreDemoTemplateApp extends awscdk.AwsCdkTypeScriptApp {
     postUpgrade?.exec(`python3 ${CRE_SCRIPTS}/build/advisories.py fix --file ${SECURITY_RESOLUTIONS_FILE}`,
       { name: 'Resolve advisories no range allows a fix for' });
     this.tasks.addEnvironment('PROJECT_NAME', this.name);
-    // watch.py stops at "merged": with no CI deploy there is nothing after it to follow.
-    if (options.disableDeploy) this.tasks.addEnvironment('CRE_DEPLOY_DISABLED', '1');
-
     // `cdk synth` runs via ts-node in CommonJS mode, which can't map the vendored construct
     // barrels' `.js` specifiers to `.ts` sources without the experimental resolver (gotcha 9:
     // set by override, never by editing tsconfig.json).
