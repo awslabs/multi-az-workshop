@@ -8,19 +8,19 @@
   "VPC_CNI": {
     "kind": "eks-addon",
     "addon": "vpc-cni",
-    "version": "v1.23.4-eksbuild.1",
+    "version": "v1.23.4-eksbuild.3",
     "update": "minor"
   },
   "KUBE_PROXY": {
     "kind": "eks-addon",
     "addon": "kube-proxy",
-    "version": "v1.37.0-eksbuild.48",
+    "version": "v1.37.0-eksbuild.49",
     "update": "minor"
   },
   "COREDNS": {
     "kind": "eks-addon",
     "addon": "coredns",
-    "version": "v1.14.7-eksbuild.44",
+    "version": "v1.14.7-eksbuild.48",
     "update": "minor"
   },
   "POD_IDENTITY_AGENT": {
@@ -39,35 +39,35 @@
   "EKS_NODE_AMI": {
     "kind": "eks-node-ami",
     "ami": "amazon-linux-2023/arm64/standard",
-    "version": "1.37.3-20261210",
+    "version": "1.37.3-20261216",
     "update": "patch"
   },
   "EC2_AMI_ARM64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
-    "version": "al2023-ami-2023.12.20261217.0-kernel-6.18-arm64",
+    "version": "al2023-ami-2023.12.20261218.1-kernel-6.18-arm64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-0ec5d63f984c2912d",
-      "ap-southeast-2": "ami-01019c50217f6315f",
-      "eu-west-1": "ami-05e27d02559438e49",
-      "us-east-1": "ami-0b9649a2b81396507",
-      "us-east-2": "ami-0eda7c6097d306963",
-      "us-west-2": "ami-05f011646184cb160"
+      "ap-southeast-1": "ami-08133d60a77a99310",
+      "ap-southeast-2": "ami-0eedd953e960fe53d",
+      "eu-west-1": "ami-069831b714b1a769b",
+      "us-east-1": "ami-0bf6c614359e8386f",
+      "us-east-2": "ami-04c2f234beeaa5f21",
+      "us-west-2": "ami-096d6af512862123c"
     }
   },
   "EC2_AMI_X86_64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64",
-    "version": "al2023-ami-2023.12.20261217.0-kernel-6.18-x86_64",
+    "version": "al2023-ami-2023.12.20261218.1-kernel-6.18-x86_64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-0ad23b07af7201b9b",
-      "ap-southeast-2": "ami-069054ceeb53c5ed0",
-      "eu-west-1": "ami-028c6e644f5b5600e",
-      "us-east-1": "ami-00f520ee0512d18fc",
-      "us-east-2": "ami-0fce7fa5f358da555",
-      "us-west-2": "ami-0ce32a2be76e12a33"
+      "ap-southeast-1": "ami-0c3a88dd75aba2ca5",
+      "ap-southeast-2": "ami-01db8f4b2075bac3c",
+      "eu-west-1": "ami-0e109dee09194042e",
+      "us-east-1": "ami-00696a5fb98faa19a",
+      "us-east-2": "ami-03382ae8df5e3edd6",
+      "us-west-2": "ami-03cb461ce0d7d842d"
     }
   },
   "KUBECTL": {
@@ -122,7 +122,7 @@
   "CLOUDWATCH_AGENT": {
     "kind": "container-image",
     "image": "public.ecr.aws/cloudwatch-agent/cloudwatch-agent",
-    "version": "1.300075.0b2061",
+    "version": "1.300076.0b2314",
     "update": "minor"
   },
   "aws-cdk-lib": {
