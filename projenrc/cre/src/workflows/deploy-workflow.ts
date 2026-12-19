@@ -385,7 +385,7 @@ function addDeployJobs(workflow: GithubWorkflow, opts: DeployWorkflowOptions, se
     ]);
   }
 
-  if (opts.pruneAssets !== false) {
+  if (opts.pruneAssets === true) {
     job(PRUNE_JOB.github, [UPLOAD_JOB.github, ...opts.jobs.map((j) => j.githubJob)], [
       ...setup,
       credentials(opts.credentialsRegion),
@@ -395,7 +395,7 @@ function addDeployJobs(workflow: GithubWorkflow, opts: DeployWorkflowOptions, se
 
   if (opts.teardownAfterDeploy) {
     // After every job of a deploy that succeeded (a failed one stays up to be diagnosed).
-    job(TEARDOWN_JOB, [UPLOAD_JOB.github, ...opts.jobs.map((j) => j.githubJob), ...(opts.pruneAssets !== false ? [PRUNE_JOB.github] : [])], [
+    job(TEARDOWN_JOB, [UPLOAD_JOB.github, ...opts.jobs.map((j) => j.githubJob), ...(opts.pruneAssets === true ? [PRUNE_JOB.github] : [])], [
       ...setup,
       credentials(opts.credentialsRegion),
       { name: 'Delete the stacks', run: 'npx projen teardown' },

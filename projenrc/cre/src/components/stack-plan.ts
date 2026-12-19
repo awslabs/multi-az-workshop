@@ -297,7 +297,12 @@ export function readPlan(outdir: string, projectName: string, app?: string): Rea
     }
     return { stacks: JSON.parse(fs.readFileSync(file, 'utf-8')).stacks, source: 'synth' };
   } catch (e) {
-    const stderr = String((e as { stderr?: Buffer }).stderr ?? e).trim().split('\n').slice(-15).join('\n');
+    const lines = String((e as { stderr?: Buffer }).stderr ?? e).trim().split('\n');
+    const tail = lines.slice(-15);
+    // CDK 2.279 prints CloudFormation Validate ERROR lines before later warnings. Keep every ERROR
+    // plus the tail, without duplicating one already there, so the actual failure is never hidden.
+    const errors = lines.filter((line) => /\bERROR\b/.test(line) && !tail.includes(line));
+    const stderr = [...errors, ...tail].join('\n');
     // The CDK CLI refuses an app with no stacks (exit 1, "This app contains no stacks") after the
     // app ran and wrote its (empty) plan: a fresh scaffold, not a failure.
     const file = path.join(out, PLAN_FILE);

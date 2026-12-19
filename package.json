@@ -21,7 +21,6 @@
     "compile": "projen compile",
     "default": "projen default",
     "deploy": "projen deploy",
-    "deploy:prune": "projen deploy:prune",
     "deploy:s3": "projen deploy:s3",
     "deploy:stack": "projen deploy:stack",
     "deploy:upload": "projen deploy:upload",

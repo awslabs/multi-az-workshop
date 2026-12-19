@@ -190,53 +190,10 @@ jobs:
           path: dist/multi-az-workshop.env
           retention-days: 1
           if-no-files-found: error
-  deploy-prune:
-    needs:
-      - deploy-upload
-      - deploy-multi-az-workshop
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    environment:
-      name: AWS
-    env:
-      CI: "true"
-      PROJECT_NAME: multi-az-workshop
-      ASSETS_PREFIX: multi-az-workshop/${{ github.run_id }}/
-    steps:
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-      - name: Setup Node.js
-        id: setup_node_js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: "22"
-      - name: Enable Corepack
-        id: enable_corepack
-        run: corepack enable
-      - name: Install dependencies
-        id: install_dependencies
-        run: yarn install --immutable
-      - name: Configure AWS credentials
-        id: configure_aws_credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
-        with:
-          role-to-assume: ${{ vars.RUNNER_ROLE_ARN || secrets.RUNNER_ROLE_ARN }}
-          aws-region: us-east-1
-          mask-aws-account-id: true
-          role-duration-seconds: 7200
-      - name: Remove old deploy prefixes
-        id: remove_old_deploy_prefixes
-        run: npx projen deploy:prune
   teardown:
     needs:
       - deploy-upload
       - deploy-multi-az-workshop
-      - deploy-prune
     runs-on: ubuntu-latest
     permissions:
       contents: read

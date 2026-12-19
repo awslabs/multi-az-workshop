@@ -12,10 +12,9 @@ import type { PlannedStack } from './stack-plan';
  *   deploy:stack   deploy one stack with the variables its job sets (scripts/build/deploy-stack.py)
  *   deploy:prune   remove old asset prefixes (keeps the current one and two before it)
  *
- * `deploy` is the same pipeline on a machine (scripts/build/deploy-local.py): deploy:upload, then
- * deploy:stack once per stack in deploy order with exactly its CI job's variables (outputs from the
- * dotenv files the stacks it needs wrote), then deploy:prune. Never CloudFormation exports, never
- * matching by name.
+ * `deploy` executes that same graph on a machine (scripts/build/deploy.py): deploy:upload once,
+ * every ready deploy:stack node concurrently, then the opt-in deploy:prune after every stack succeeds.
+ * The graph, variables and regions are the same; only output transport differs by runner.
  */
 export interface DeployTaskOptions {
   /**
@@ -25,7 +24,7 @@ export interface DeployTaskOptions {
   readonly containerImages?: boolean;
   /** Consume Workshop Studio's dist/content.zip instead of ordinary assets/. @default false */
   readonly contentArchive?: boolean;
-  /** Delete old deploy prefixes after a successful deploy (keeps current + 2). @default true */
+  /** Delete old deploy prefixes after a successful deploy (keeps current + 2). Opt-in. @default false */
   readonly pruneAssets?: boolean;
 }
 
@@ -87,7 +86,7 @@ export function createDeployTasks(
     steps: [{ exec: `python3 ${CRE_SCRIPTS}/build/deploy-stack.py` }],
   });
 
-  if (opts.pruneAssets !== false) {
+  if (opts.pruneAssets === true) {
     project.addTask('deploy:prune', {
       description: 'Internal CI job step (use npx projen deploy): Remove old deploy prefixes from every region bucket (keeps current + 2).',
       requiredEnv: ['ASSETS_PREFIX', 'PROJECT_NAME'],
@@ -97,13 +96,11 @@ export function createDeployTasks(
     });
   }
 
-  // The pipeline on your machine: deploy-local.py does what the CI runner does. It reads the jobs
-  // from cre-stacks.json, gets every variable they need (role ARNs from the setup stacks, the
-  // rest from the environment, then a prompt), and runs deploy:upload, deploy:stack once per stack in deploy order with exactly that
-  // job's variables (and the outputs of the stacks it needs), then deploy:prune.
+  // The pipeline on your machine executes the same stackJobs graph rendered by both CI providers.
+  // deploy.py supplies local profiles and dotenv files; it does not define ordering or variables.
   project.addTask('deploy', {
-    description: 'Run the deploy pipeline locally (builds first): deploy:upload, deploy:stack per stack in order, deploy:prune. [--stack id] [--no-build] [--profile p] [--dns-profile p]',
-    steps: [{ exec: `python3 ${CRE_SCRIPTS}/build/deploy-local.py "$@"`, receiveArgs: true }],
+    description: 'Build, upload every asset, deploy the complete stack graph concurrently, then run opt-in pruning. [--no-build] [--profile p] [--dns-profile p]',
+    steps: [{ exec: `python3 ${CRE_SCRIPTS}/build/deploy.py "$@"`, receiveArgs: true }],
   });
 
   // projen's cdk tasks that act on AWS around the pipeline: `destroy` (cdk destroy, unaware of the
