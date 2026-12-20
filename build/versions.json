@@ -45,29 +45,29 @@
   "EC2_AMI_ARM64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
-    "version": "al2023-ami-2023.12.20261218.1-kernel-6.18-arm64",
+    "version": "al2023-ami-2023.12.20261219.0-kernel-6.18-arm64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-08133d60a77a99310",
-      "ap-southeast-2": "ami-0eedd953e960fe53d",
-      "eu-west-1": "ami-069831b714b1a769b",
-      "us-east-1": "ami-0bf6c614359e8386f",
-      "us-east-2": "ami-04c2f234beeaa5f21",
-      "us-west-2": "ami-096d6af512862123c"
+      "ap-southeast-1": "ami-04dc538b7d1cd9e51",
+      "ap-southeast-2": "ami-088aa8307e56b30c3",
+      "eu-west-1": "ami-08e1a2706c001d237",
+      "us-east-1": "ami-01d69e138e815563d",
+      "us-east-2": "ami-08f29b2698171ffb3",
+      "us-west-2": "ami-0d89a552bc82e5bc8"
     }
   },
   "EC2_AMI_X86_64": {
     "kind": "ec2-ami",
     "parameter": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64",
-    "version": "al2023-ami-2023.12.20261218.1-kernel-6.18-x86_64",
+    "version": "al2023-ami-2023.12.20261219.0-kernel-6.18-x86_64",
     "update": "patch",
     "ids": {
-      "ap-southeast-1": "ami-0c3a88dd75aba2ca5",
-      "ap-southeast-2": "ami-01db8f4b2075bac3c",
-      "eu-west-1": "ami-0e109dee09194042e",
-      "us-east-1": "ami-00696a5fb98faa19a",
-      "us-east-2": "ami-03382ae8df5e3edd6",
-      "us-west-2": "ami-03cb461ce0d7d842d"
+      "ap-southeast-1": "ami-05266976ec8b353b8",
+      "ap-southeast-2": "ami-0edd0480cb423ddb7",
+      "eu-west-1": "ami-01552ab9e4036d558",
+      "us-east-1": "ami-03bb220679d2049ac",
+      "us-east-2": "ami-0f96abf95aafa8434",
+      "us-west-2": "ami-013b861a9a786347f"
     }
   },
   "KUBECTL": {
