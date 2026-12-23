@@ -14,7 +14,7 @@
   "KUBE_PROXY": {
     "kind": "eks-addon",
     "addon": "kube-proxy",
-    "version": "v1.37.0-eksbuild.49",
+    "version": "v1.37.0-eksbuild.51",
     "update": "minor"
   },
   "COREDNS": {
@@ -39,7 +39,7 @@
   "EKS_NODE_AMI": {
     "kind": "eks-node-ami",
     "ami": "amazon-linux-2023/arm64/standard",
-    "version": "1.37.3-20261216",
+    "version": "1.37.4-20261220",
     "update": "patch"
   },
   "EC2_AMI_ARM64": {
