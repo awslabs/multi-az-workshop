@@ -2566,8 +2566,8 @@ __metadata:
   linkType: hard
 
 "commit-and-tag-version@npm:^13":
-  version: 13.6.2
-  resolution: "commit-and-tag-version@npm:13.6.2"
+  version: 13.6.3
+  resolution: "commit-and-tag-version@npm:13.6.3"
   dependencies:
     "@conventional-changelog/git-client": "npm:3.2.0"
     "@conventional-changelog/template": "npm:1.4.1"
@@ -2576,7 +2576,7 @@ __metadata:
     conventional-changelog-config-spec: "npm:2.1.0"
     conventional-changelog-conventionalcommits: "npm:10.4.1"
     conventional-recommended-bump: "npm:12.1.1"
-    detect-indent: "npm:^7.0.2"
+    detect-indent: "npm:^8.0.0"
     detect-newline: "npm:^4.0.1"
     dotgitignore: "npm:^2.1.0"
     fast-xml-parser: "npm:^5.12.1"
@@ -2587,7 +2587,7 @@ __metadata:
     yargs: "npm:^18.2.1"
   bin:
     commit-and-tag-version: bin/cli.js
-  checksum: 10c0/de8a7de702c0af2cc81468c07443d7a747a6ca23487eeb30532ca85d7f1953cb8ee76da939de808d37dfa2f95c829fb61aa58f869d75645b4fe06e71e4612c4e
+  checksum: 10c0/5b607ead501010738f13a47e58874cff93da375d51717bd23d449bea6137615dde68014c2508b65ae69a8dafb8bdde256023129e1858e9b303ac4b6093a19b55
   languageName: node
   linkType: hard
 
@@ -2839,10 +2839,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"detect-indent@npm:^7.0.2":
-  version: 7.0.2
-  resolution: "detect-indent@npm:7.0.2"
-  checksum: 10c0/adb1334ca3fe516dc6817aff0a777540b88643ab92fe13a72d0f5d12721ca796ffdd0e5fedb7b45e6e82657156c6ad44f5d5758157f0439532ae7d07b595146b
+"detect-indent@npm:^8.0.0":
+  version: 8.0.0
+  resolution: "detect-indent@npm:8.0.0"
+  checksum: 10c0/da1f77cebc7de7ead6974fba7772dd449d12fa356e0d14dbbf7e3b6661cbd0f28a191bc105bcff3f4b3a3f4f99491bf0f33bf435f56b1909400be85a715564de
   languageName: node
   linkType: hard
 
@@ -5137,12 +5137,12 @@ __metadata:
   linkType: hard
 
 "minimatch@npm:^11.0.1, minimatch@npm:^11.0.12, minimatch@npm:^11.0.8":
-  version: 11.0.27
-  resolution: "minimatch@npm:11.0.27"
+  version: 11.0.28
+  resolution: "minimatch@npm:11.0.28"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.13"
     brace-expansion: "npm:^5.1.6"
-  checksum: 10c0/91314bc21e5fe08565c1def06e0067018859c50eee7d512ba7c0c8cf97bb40f455fdc6279fddb26466b52577196b82693dc292a6214a180985bff11422ad5e66
+  checksum: 10c0/5b1e8c8c5452ad1f437a9140a45a91d57ad7252947aff1799ee99b9e998ff0da32c4547a9f1649233c0bc37333472f440f397a5dcb15bf14c3e0f46b01732f6b
   languageName: node
   linkType: hard
 
@@ -6211,9 +6211,9 @@ __metadata:
   linkType: hard
 
 "tar@npm:^8.0.2":
-  version: 8.2.1
-  resolution: "tar@npm:8.2.1"
-  checksum: 10c0/05d4f131464f5c969c9112a1a659b229196fe0db67ca718eba94b240270654edc1b634ad2d4ba3c2cb82b18edee924f2db1e51675f411fe9549deee98f7b601a
+  version: 8.2.2
+  resolution: "tar@npm:8.2.2"
+  checksum: 10c0/9a1e16ef4807cdb84dba9629dd55a23fa96fb1031cc2f6a51df464b58fe70a330c5d7cf9dd52fdd64948a2c996ca1dd7f4373247906637462b1e70f6572a29ba
   languageName: node
   linkType: hard
 
