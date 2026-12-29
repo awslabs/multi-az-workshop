@@ -115,7 +115,7 @@
   "RUST_BUILDER": {
     "kind": "container-image",
     "image": "public.ecr.aws/docker/library/rust",
-    "version": "1.100.1-alpine3.25",
+    "version": "1.101.0-alpine3.25",
     "update": "minor",
     "note": "the web app's build stage (src/app/rust/Dockerfile BUILDER)"
   },
@@ -128,7 +128,7 @@
   "aws-cdk-lib": {
     "kind": "npm-package",
     "package": "aws-cdk-lib",
-    "version": "2.279.0",
+    "version": "2.280.0",
     "update": "minor",
     "note": "the project type pins aws-cdk-lib to this version (cdkVersion); the scheduled upgrade moves it"
   }
