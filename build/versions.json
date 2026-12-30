@@ -39,7 +39,7 @@
   "EKS_NODE_AMI": {
     "kind": "eks-node-ami",
     "ami": "amazon-linux-2023/arm64/standard",
-    "version": "1.37.4-20261220",
+    "version": "1.37.4-20261225",
     "update": "patch"
   },
   "EC2_AMI_ARM64": {

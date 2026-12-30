@@ -20,24 +20,24 @@ __metadata:
   linkType: hard
 
 "@aws-cdk/cloud-assembly-api@npm:^3.2.0":
-  version: 3.2.0
-  resolution: "@aws-cdk/cloud-assembly-api@npm:3.2.0"
+  version: 3.3.0
+  resolution: "@aws-cdk/cloud-assembly-api@npm:3.3.0"
   dependencies:
     jsonschema: "npm:^1.5.0"
     semver: "npm:^7.8.6"
   peerDependencies:
-    "@aws-cdk/cloud-assembly-schema": ">=56.3.0"
-  checksum: 10c0/fb8ab58de0ac6b4a0af24b593ed89bededcd970e937755408c6fb95b71b1138d600081166b199176f6fb4b8a742dd4c13b3e9ad3b82b5164c562e6860e7c7339
+    "@aws-cdk/cloud-assembly-schema": ">=56.4.0"
+  checksum: 10c0/651b24d67442c7a589e90784634700a2f2a363c5a2d532acf8d5f67bf3ea3021fbba094e6e524b28ebc1d993a0010129811d7d64e1aaf23aa80a06e15dfc8b8c
   languageName: node
   linkType: hard
 
 "@aws-cdk/cloud-assembly-schema@npm:^56.3.0":
-  version: 56.3.0
-  resolution: "@aws-cdk/cloud-assembly-schema@npm:56.3.0"
+  version: 56.4.0
+  resolution: "@aws-cdk/cloud-assembly-schema@npm:56.4.0"
   dependencies:
     jsonschema: "npm:^1.5.0"
     semver: "npm:^7.8.6"
-  checksum: 10c0/1eed2262d0b6cf17ccfdd5ed4b49329ead37f6758d73459b10f7f43357470c563fdf4553c3e8f63549422ad09652611dec5e870c2d72e1a50ff15584c5cf4067
+  checksum: 10c0/4d6fddf2f76dc9b2ddee5add471a7e08ea0de4a14f32ccc79f671dccaf7329618933e4fb3cee63ac7d11b1b83885383955a3d4a2eaf9622dae6dba05db9edf4f
   languageName: node
   linkType: hard
 
@@ -2234,11 +2234,11 @@ __metadata:
   linkType: hard
 
 "aws-cdk@npm:^2":
-  version: 2.1152.0
-  resolution: "aws-cdk@npm:2.1152.0"
+  version: 2.1153.0
+  resolution: "aws-cdk@npm:2.1153.0"
   bin:
     cdk: bin/cdk
-  checksum: 10c0/862d7faa273b39025e7d14f3c349a5a8b057fe4e824a6b828a080bb6097e81340cf94ae331523e367860b37a5a38868a55816d6dbf12767ce3835b64e536f519
+  checksum: 10c0/4099dba86c36064dfda4c63e3369ef3e3f381d5d2a1802ad1c99398e172022159201ea689b8f82c4ca620af3462d7c33dd66e1634363c2cb6e291d8630b7a230
   languageName: node
   linkType: hard
 
@@ -5137,12 +5137,12 @@ __metadata:
   linkType: hard
 
 "minimatch@npm:^11.0.1, minimatch@npm:^11.0.22, minimatch@npm:^11.0.8":
-  version: 11.0.30
-  resolution: "minimatch@npm:11.0.30"
+  version: 11.0.31
+  resolution: "minimatch@npm:11.0.31"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.14"
     brace-expansion: "npm:^5.1.6"
-  checksum: 10c0/c4618190164a5f9c1286ce41ac41eaf0ba109a4e870d7ffe79f0e3dbb95c3cdb12edd2ce766bd105422c6436b82a3286328d90c05a2d594770be1baf56b5045c
+  checksum: 10c0/9117250396cee1f71bb6e191f76193fe0ed802e955913ca6dfe0f4dc7b0858a340f729abb34ca235043edb805e59126a120830d60d3cbbd5a9dfa7ed34dc4a34
   languageName: node
   linkType: hard
 
