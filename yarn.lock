@@ -2208,9 +2208,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"aws-cdk-lib@npm:2.280.0":
-  version: 2.280.0
-  resolution: "aws-cdk-lib@npm:2.280.0"
+"aws-cdk-lib@npm:2.280.1":
+  version: 2.280.1
+  resolution: "aws-cdk-lib@npm:2.280.1"
   dependencies:
     "@aws-cdk/asset-awscli-v1": "npm:2.2.298"
     "@aws-cdk/asset-node-proxy-agent-v6": "npm:^2.1.3"
@@ -2229,7 +2229,7 @@ __metadata:
     yaml: "npm:1.10.3"
   peerDependencies:
     constructs: ^10.5.0
-  checksum: 10c0/1b3cdb62d605ad0fbc6c3a62e076196b5fb6232a93f4d6eece4ad7d469d177987a050e8f1e903cf9e488808f71ea5cf05d1ab7f17291701a2fa857f7ca17c0f1
+  checksum: 10c0/b57b44f1ba3fb5371cbf4b246a1903d3aecd95c96cbeea72bf14a2ad25eda2461bee45c0b2cc75aee25cd3c7076062ff3dd81fdc63b87b77dae937501d5c04ed
   languageName: node
   linkType: hard
 
@@ -2912,9 +2912,9 @@ __metadata:
   linkType: hard
 
 "electron-to-chromium@npm:^1.5.513":
-  version: 1.5.515
-  resolution: "electron-to-chromium@npm:1.5.515"
-  checksum: 10c0/545ffb14cb1e6f2f4f595ca0f8d949a12f18b71a74d68e2650636a7ccca0f8ff0648c63305cebbd541a07a4c302679b026f5b67effc28e9916e3064a0f65f45f
+  version: 1.5.517
+  resolution: "electron-to-chromium@npm:1.5.517"
+  checksum: 10c0/bc84bd10d0d391a977197ad37eb033334638f4fca539fff4b6efb5389b05c9c20696bfc47863dae512408e054717f492f968407d3196c65b18a3b6d27cad0988
   languageName: node
   linkType: hard
 
@@ -5198,7 +5198,7 @@ __metadata:
     "@typescript-eslint/eslint-plugin": "npm:^8"
     "@typescript-eslint/parser": "npm:^8"
     aws-cdk: "npm:^2"
-    aws-cdk-lib: "npm:2.280.0"
+    aws-cdk-lib: "npm:2.280.1"
     commit-and-tag-version: "npm:^13"
     constructs: "npm:^10.5.0"
     esbuild: "npm:^0.28.2"

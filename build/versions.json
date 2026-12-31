@@ -128,7 +128,7 @@
   "aws-cdk-lib": {
     "kind": "npm-package",
     "package": "aws-cdk-lib",
-    "version": "2.280.0",
+    "version": "2.280.1",
     "update": "minor",
     "note": "the project type pins aws-cdk-lib to this version (cdkVersion); the scheduled upgrade moves it"
   }
