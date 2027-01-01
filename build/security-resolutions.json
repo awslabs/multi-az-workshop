@@ -14,9 +14,10 @@
     ]
   },
   "glob@^14.0.6": {
-    "to": "^15.0.5",
+    "to": "^15.0.14",
     "advisories": [
-      "https://github.com/advisories/GHSA-ph72-6qx5-m2gq"
+      "https://github.com/advisories/GHSA-ph72-6qx5-m2gq",
+      "https://github.com/advisories/GHSA-w4g8-mp59-hhc3"
     ]
   },
   "minimatch@^10.2.2": {
